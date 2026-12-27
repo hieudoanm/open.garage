@@ -51,6 +51,49 @@ impl InstallOutcome {
     }
 }
 
+fn archived_cli_asset(name: &str) -> bool {
+    [".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".gz"]
+        .iter()
+        .any(|extension| name.ends_with(extension))
+}
+
+fn ios_installable_package(name: &str) -> bool {
+    name.ends_with(".ipa")
+        || name.ends_with(".app.zip")
+        || name.ends_with(".xcarchive.zip")
+        || (name.contains("ios") && name.ends_with(".zip"))
+}
+
+pub fn directly_installable(asset: &Asset) -> bool {
+    if asset.url.is_empty() || !compatible_host(asset) {
+        return false;
+    }
+    let name = asset.label.to_lowercase();
+    match asset.kind {
+        AssetKind::Cli | AssetKind::Server => !archived_cli_asset(&name),
+        AssetKind::Desktop => {
+            (cfg!(target_os = "macos") && (name.ends_with(".dmg") || name.ends_with(".app.zip")))
+                || (cfg!(target_os = "linux") && name.ends_with(".appimage"))
+        }
+        AssetKind::Mobile => match asset_mobile_platform(asset) {
+            Some(MobilePlatform::Android) => name.ends_with(".apk"),
+            Some(MobilePlatform::Ios) => {
+                cfg!(target_os = "macos") && ios_installable_package(&name)
+            }
+            None => false,
+        },
+        _ => false,
+    }
+}
+
+fn mobile_device_available(asset: &Asset) -> bool {
+    asset_mobile_platform(asset).is_some_and(|platform| {
+        connected_devices()
+            .iter()
+            .any(|device| device.platform == platform)
+    })
+}
+
 pub fn plan_install<'a>(
     project: &'a Project,
     kind: Option<AssetKind>,
@@ -84,7 +127,12 @@ pub fn plan_install<'a>(
             }
             continue;
         }
-        if let Some(asset) = best_host_asset(project.assets_of_kind(kind)) {
+        if let Some(asset) = best_host_asset(
+            project
+                .assets_of_kind(kind)
+                .into_iter()
+                .filter(|asset| directly_installable(asset)),
+        ) {
             return Ok(InstallPlan { project, asset });
         }
     }
@@ -103,7 +151,8 @@ fn best_mobile_asset(assets: &[Asset]) -> Result<Option<&Asset>> {
         let matching = assets
             .iter()
             .filter(|asset| asset.kind == AssetKind::Mobile)
-            .filter(|asset| asset_mobile_platform(asset) == Some(device.platform));
+            .filter(|asset| asset_mobile_platform(asset) == Some(device.platform))
+            .filter(|asset| directly_installable(asset));
         if let Some(asset) = best_host_asset(matching) {
             return Ok(Some(asset));
         }
@@ -179,18 +228,35 @@ pub fn install_asset(
     overwrite: bool,
     progress: impl FnMut(u64, u64),
 ) -> Result<InstallOutcome> {
+    if !compatible_host(asset) {
+        return Err(GarageError::Unsupported(format!(
+            "{} targets a different host; download it instead",
+            asset.label
+        )));
+    }
+    if !directly_installable(asset) {
+        return Err(GarageError::Unsupported(format!(
+            "{} cannot be installed directly; download it instead",
+            asset.label
+        )));
+    }
+    if asset.kind == AssetKind::Mobile && !mobile_device_available(asset) {
+        return Err(GarageError::Device(format!(
+            "no compatible mobile device connected for {}; download it instead",
+            asset.label
+        )));
+    }
     let path = download_asset(asset, &download_dir(), progress)?;
     let (outcome, mobile_package) = match asset.kind {
         AssetKind::Cli | AssetKind::Server => (install_cli(asset, &path, overwrite)?, None),
         AssetKind::Desktop => (install_desktop(asset, &path, overwrite)?, None),
         AssetKind::Mobile => install_mobile(asset, &path)?,
-        _ => (
-            InstallOutcome::DownloadOnly {
-                path,
-                reason: format!("{} assets are not auto-installed", asset.kind.label()),
-            },
-            None,
-        ),
+        _ => {
+            return Err(GarageError::Unsupported(format!(
+                "{} assets are download-only",
+                asset.kind.label()
+            )));
+        }
     };
     if let Some(installation) = installation_for_outcome(&outcome, mobile_package) {
         record_installation(asset, &installation);
@@ -279,12 +345,58 @@ fn copy_app_bundle(app: &Path, overwrite: bool) -> Result<PathBuf> {
 }
 
 fn find_app_bundle(root: &Path) -> Option<PathBuf> {
-    fs::read_dir(root).ok()?.flatten().find_map(|entry| {
+    find_app_bundle_at(root, 0)
+}
+
+fn find_app_bundle_at(root: &Path, depth: usize) -> Option<PathBuf> {
+    if depth > 8 {
+        return None;
+    }
+    for entry in fs::read_dir(root).ok()?.flatten() {
         let path = entry.path();
-        path.extension()
-            .is_some_and(|extension| extension == "app")
-            .then_some(path)
-    })
+        if path.extension().is_some_and(|extension| extension == "app") {
+            return Some(path);
+        }
+        if path.is_dir()
+            && let Some(app) = find_app_bundle_at(&path, depth + 1)
+        {
+            return Some(app);
+        }
+    }
+    None
+}
+
+fn extract_zip(path: &Path, destination: &Path) -> Result<()> {
+    if cfg!(target_os = "macos") {
+        return run(
+            "ditto",
+            &[
+                "-x",
+                "-k",
+                &path.to_string_lossy(),
+                &destination.to_string_lossy(),
+            ],
+        )
+        .map(|_| ());
+    }
+    run(
+        "unzip",
+        &[
+            "-q",
+            &path.to_string_lossy(),
+            "-d",
+            &destination.to_string_lossy(),
+        ],
+    )
+    .map(|_| ())
+}
+
+fn extracted_app(path: &Path) -> Result<(tempfile::TempDir, PathBuf)> {
+    let temp = tempfile::tempdir()?;
+    extract_zip(path, temp.path())?;
+    let app = find_app_bundle(temp.path())
+        .ok_or_else(|| GarageError::Unsupported("archive contains no .app bundle".into()))?;
+    Ok((temp, app))
 }
 
 fn install_dmg(path: &Path, overwrite: bool) -> Result<PathBuf> {
@@ -313,30 +425,7 @@ fn install_dmg(path: &Path, overwrite: bool) -> Result<PathBuf> {
 }
 
 fn install_app_zip(path: &Path, overwrite: bool) -> Result<PathBuf> {
-    let temp = tempfile::tempdir()?;
-    if cfg!(target_os = "macos") {
-        run(
-            "ditto",
-            &[
-                "-x",
-                "-k",
-                &path.to_string_lossy(),
-                &temp.path().to_string_lossy(),
-            ],
-        )?;
-    } else {
-        run(
-            "unzip",
-            &[
-                "-q",
-                &path.to_string_lossy(),
-                "-d",
-                &temp.path().to_string_lossy(),
-            ],
-        )?;
-    }
-    let app = find_app_bundle(temp.path())
-        .ok_or_else(|| GarageError::Unsupported("zip contains no top-level .app bundle".into()))?;
+    let (_temp, app) = extracted_app(path)?;
     copy_app_bundle(&app, overwrite)
 }
 
@@ -353,10 +442,10 @@ fn install_desktop(asset: &Asset, path: &Path, overwrite: bool) -> Result<Instal
         copy_file(path, &destination, overwrite)?;
         return Ok(InstallOutcome::Desktop { app: destination });
     }
-    Ok(InstallOutcome::DownloadOnly {
-        path: path.to_path_buf(),
-        reason: "this desktop package requires its native installer".into(),
-    })
+    Err(GarageError::Unsupported(format!(
+        "{} requires a native installer; download it instead",
+        asset.label
+    )))
 }
 
 fn install_mobile(asset: &Asset, path: &Path) -> Result<(InstallOutcome, Option<String>)> {
@@ -384,11 +473,17 @@ fn install_mobile(asset: &Asset, path: &Path) -> Result<(InstallOutcome, Option<
             package,
         ));
     }
-    if lower.ends_with(".ipa") || lower.ends_with(".app.zip") || lower.contains("xcarchive") {
+    if ios_installable_package(&lower) {
         let device = ios_devices().into_iter().next().ok_or_else(|| {
             GarageError::Device("no iOS device connected and available to devicectl".into())
         })?;
         let package = ios_bundle_id(path);
+        let (_temp, install_path) = if lower.ends_with(".ipa") {
+            (None, path.to_path_buf())
+        } else {
+            let (temp, app) = extracted_app(path)?;
+            (Some(temp), app)
+        };
         run(
             "xcrun",
             &[
@@ -398,7 +493,7 @@ fn install_mobile(asset: &Asset, path: &Path) -> Result<(InstallOutcome, Option<
                 "app",
                 "--device",
                 &device.id,
-                &path.to_string_lossy(),
+                &install_path.to_string_lossy(),
             ],
         )?;
         return Ok((

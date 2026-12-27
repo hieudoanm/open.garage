@@ -11,7 +11,8 @@ built with Rune + rune-kit. Thin controller over `crates/garage-core`.
 - `src/control.rs` — headless-testable logic: catalog filtering, selection
   stepping, install dispatch into `garage-core`, size formatting.
 - `src/view.rs` — the Rune view tree: header, search toolbar, project list,
-  detail pane with host-compatibility badges and per-asset install cards.
+  detail pane with host-compatibility badges and per-asset install/download
+  cards.
 - `src/theme.rs` — Linear-style palette via rune-kit (shared shape with
   sibling rune apps).
 - `tests/` — headless integration tests over control/state logic.
@@ -30,9 +31,12 @@ built with Rune + rune-kit. Thin controller over `crates/garage-core`.
   `garage-core` by path.
 - Keep all non-UI logic in `control.rs`/`state.rs` so `tests/` can exercise it
   without a display.
-- Installs must run off the UI thread: `install_asset` dispatches through a
-  worker and lands the result with `AppHandle::update_if`. Handle-less
-  headless tests may use the synchronous fallback.
+- Downloads, installs and uninstalls must run off the UI thread: control
+  dispatch uses a worker and lands the result with `AppHandle::update_if`.
+  Handle-less headless tests may use the synchronous fallback.
+- Install buttons are reserved for core-reported directly installable artifacts
+  with any required mobile device connected. Every artifact with a URL gets a
+  separate Download button.
 - The glyph in `view.rs` is the canonical phosphor `PiGarage` path — same
   source as `assets/branding/svg/`, keep them in sync.
 - macOS-only packaging; Linux/Windows builds run but ship unpackaged.

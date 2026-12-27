@@ -10,8 +10,8 @@ use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use garage_core::{
-    Asset, Project, catalog, download_asset, download_dir, install_asset, install_project,
-    installed_asset, uninstall_asset,
+    Asset, Project, catalog, directly_installable, download_asset, download_dir, install_asset,
+    install_project, installed_asset, uninstall_asset,
 };
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -54,6 +54,7 @@ struct App {
     status: String,
     busy: Option<String>,
     installations: HashSet<String>,
+    mobile_platforms: Vec<garage_core::MobilePlatform>,
     should_quit: bool,
 }
 
@@ -75,6 +76,7 @@ impl App {
                     .into(),
             busy: None,
             installations: HashSet::new(),
+            mobile_platforms: Vec::new(),
             should_quit: false,
         };
         app.refresh_installations();
@@ -86,17 +88,26 @@ impl App {
         let Some(project) = self.selected_project() else {
             return;
         };
-        let mobile_devices_available = project
+        self.mobile_platforms.clear();
+        if project
             .assets
             .iter()
             .any(|asset| asset.kind == garage_core::AssetKind::Mobile)
-            && !garage_core::connected_devices().is_empty();
+        {
+            self.mobile_platforms = garage_core::connected_devices()
+                .into_iter()
+                .map(|device| device.platform)
+                .collect();
+        }
         for asset in project
             .assets
             .iter()
             .filter(|asset| asset.kind.installable())
         {
-            if asset.kind == garage_core::AssetKind::Mobile && !mobile_devices_available {
+            if asset.kind == garage_core::AssetKind::Mobile
+                && garage_core::asset_mobile_platform(asset)
+                    .is_none_or(|platform| !self.mobile_platforms.contains(&platform))
+            {
                 continue;
             }
             if installed_asset(asset).is_some() {
@@ -143,6 +154,15 @@ impl App {
         } else {
             self.asset_cursor = self.asset_cursor.min(assets - 1);
         }
+    }
+
+    fn install_ready(&self, asset: &Asset) -> bool {
+        if !directly_installable(asset) {
+            return false;
+        }
+        asset.kind != garage_core::AssetKind::Mobile
+            || garage_core::asset_mobile_platform(asset)
+                .is_some_and(|platform| self.mobile_platforms.contains(&platform))
     }
 
     fn move_down(&mut self) {
@@ -298,10 +318,23 @@ fn handle_key(app: &mut App, code: KeyCode, tx: &mpsc::Sender<Message>) {
         }
         KeyCode::Char('i') => {
             if let Some(asset) = app.selected_asset().cloned() {
-                if asset.kind.installable() {
+                if app.install_ready(&asset) {
                     spawn_job(app, Job::Install(asset), tx);
+                } else if !garage_core::compatible_host(&asset) {
+                    app.status = format!(
+                        "{} targets another host — press d to download it",
+                        asset.label
+                    );
+                } else if asset.kind == garage_core::AssetKind::Mobile
+                    && directly_installable(&asset)
+                {
+                    app.status = format!(
+                        "connect a matching mobile device to install {} — press d to download it",
+                        asset.label
+                    );
                 } else {
-                    app.status = format!("{} assets are download-only", asset.kind.label());
+                    app.status =
+                        format!("{} is download-only — press d to download it", asset.label);
                 }
             }
         }
@@ -479,16 +512,16 @@ fn draw_assets(frame: &mut ratatui::Frame, area: Rect, app: &App) {
                     } else {
                         Style::default()
                     };
-                    let compatible = if app.installations.contains(&asset.label) {
+                    let action = if app.installations.contains(&asset.label) {
                         "installed"
-                    } else if garage_core::compatible_host(asset) {
-                        "host"
+                    } else if app.install_ready(asset) {
+                        "install"
                     } else {
-                        "—"
+                        "download"
                     };
                     Row::new(vec![
                         asset.kind.label().to_string(),
-                        compatible.into(),
+                        action.into(),
                         asset.size.to_string(),
                         asset.label.clone(),
                     ])
@@ -507,7 +540,7 @@ fn draw_assets(frame: &mut ratatui::Frame, area: Rect, app: &App) {
         ],
     )
     .header(
-        Row::new(vec!["kind", "host", "bytes", "asset"])
+        Row::new(vec!["kind", "action", "bytes", "asset"])
             .style(Style::default().add_modifier(Modifier::BOLD)),
     )
     .block(

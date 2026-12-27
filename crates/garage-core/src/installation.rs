@@ -271,7 +271,7 @@ fn desktop_install_path(asset: &Asset) -> Option<PathBuf> {
     None
 }
 
-pub(crate) fn asset_mobile_platform(asset: &Asset) -> Option<MobilePlatform> {
+pub fn asset_mobile_platform(asset: &Asset) -> Option<MobilePlatform> {
     let name = asset.label.to_lowercase();
     if name.ends_with(".apk") || name.ends_with(".aab") || name.contains("android") {
         Some(MobilePlatform::Android)

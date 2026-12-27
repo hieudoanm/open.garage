@@ -233,10 +233,12 @@ fn compatibility_badge(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
 fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
     let install_label = asset.label.clone();
     let uninstall_label = asset.label.clone();
+    let download_label = asset.label.clone();
     let installable = asset.kind.installable();
     let compatible = garage_core::compatible_host(asset);
+    let install_ready = control::install_ready(s, asset);
     let installed = compatible && s.installations.contains_key(&asset.label);
-    let busy = s.installing || s.uninstalling;
+    let busy = control::operation_busy(s);
     let border = if compatible {
         theme::with_alpha(theme::accent(), 0.34)
     } else {
@@ -261,20 +263,30 @@ fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
                 .on_press(move |s: &mut State| control::uninstall_asset(s, Some(&uninstall_label)))
                 .build(k),
         );
-    } else if installable {
+    } else if install_ready {
         footer = footer.child(
             Button::new("Install")
                 .variant(ButtonVariant::Outline)
                 .control_size(ControlSize::Small)
-                .disabled(busy || !compatible)
+                .disabled(busy)
                 .on_press(move |s: &mut State| control::install_asset(s, Some(&install_label)))
                 .build(k),
         );
-    } else {
+    }
+    if asset.url.is_empty() {
         footer = footer.child(
-            text("download only")
+            text("no artifact URL")
                 .font(k.ty.caption())
                 .color(k.c.text_faint),
+        );
+    } else {
+        footer = footer.child(
+            Button::new("Download")
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Small)
+                .disabled(busy)
+                .on_press(move |s: &mut State| control::download_asset(s, &download_label))
+                .build(k),
         );
     }
     col()
@@ -415,12 +427,14 @@ fn info_card(s: &State, project: &garage_core::Project, k: &Kit) -> El {
             .child(badge(s.host.clone(), theme::accent(), k)),
     ];
 
-    if control::installable(project) {
+    if control::installable_now(s, project) {
         let best_installed = control::best_installable_asset(project)
             .is_some_and(|asset| s.installations.contains_key(&asset.label));
-        let busy = s.installing || s.uninstalling;
+        let busy = control::operation_busy(s);
         children.push(
-            Button::new(if s.installing {
+            Button::new(if s.downloading {
+                "Downloading…"
+            } else if s.installing {
                 "Installing…"
             } else if s.uninstalling {
                 "Uninstalling…"
@@ -444,7 +458,7 @@ fn info_card(s: &State, project: &garage_core::Project, k: &Kit) -> El {
     } else {
         children.push(
             text(format!(
-                "No installable assets detected for {} — use the project page instead.",
+                "No one-click install is available for {} — download an asset below instead.",
                 s.host
             ))
             .font(k.ty.caption())

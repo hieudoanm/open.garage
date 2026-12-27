@@ -1,8 +1,9 @@
 use std::thread;
 
 use garage_core::{
-    Asset, AssetKind, Project, best_host_asset, compatible_host, filtered_projects,
-    install_project, project as catalog_project, uninstall_project as core_uninstall_project,
+    Asset, AssetKind, Project, best_host_asset, directly_installable,
+    download_asset as core_download_asset, download_dir, filtered_projects, install_project,
+    project as catalog_project, uninstall_project as core_uninstall_project,
 };
 
 use crate::state::State;
@@ -241,7 +242,7 @@ pub fn recommended_assets(project: &Project) -> Vec<&Asset> {
                 project
                     .assets_of_kind(kind)
                     .into_iter()
-                    .filter(|asset| !asset.url.is_empty()),
+                    .filter(|asset| directly_installable(asset)),
             )
         })
         .collect()
@@ -337,9 +338,28 @@ pub fn format_size(bytes: u64) -> String {
     }
 }
 
+pub fn operation_busy(s: &State) -> bool {
+    s.downloading || s.installing || s.uninstalling
+}
+
 /// Install the best asset of the selected project for this host.
 pub fn install_selected(s: &mut State) {
     install_asset(s, None);
+}
+
+fn finish_download(s: &mut State, outcome: garage_core::Result<std::path::PathBuf>) {
+    s.downloading = false;
+    match outcome {
+        Ok(path) => {
+            s.notice = format!("downloaded to {}", path.display());
+            s.error.clear();
+        }
+        Err(error) => {
+            s.error = error.to_string();
+            s.notice.clear();
+        }
+    }
+    s.refresh_installations();
 }
 
 fn finish_install(s: &mut State, outcome: garage_core::Result<garage_core::InstallOutcome>) {
@@ -373,7 +393,7 @@ fn finish_uninstall(s: &mut State, outcome: garage_core::Result<garage_core::Ins
 }
 
 fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
-    if s.installing || s.uninstalling {
+    if operation_busy(s) {
         return;
     }
     let Ok(project) = catalog_project(slug) else {
@@ -402,8 +422,49 @@ fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
     });
 }
 
+fn download_named_asset(slug: &str, label: &str) -> garage_core::Result<std::path::PathBuf> {
+    let project = catalog_project(slug)?;
+    let asset = project
+        .assets
+        .iter()
+        .find(|asset| asset.label == label)
+        .ok_or_else(|| garage_core::GarageError::NotFound(format!("asset `{label}`")))?;
+    core_download_asset(asset, &download_dir(), |_, _| {})
+}
+
+fn download_project_asset(s: &mut State, slug: &str, label: &str) {
+    if operation_busy(s) {
+        return;
+    }
+    let Ok(project) = catalog_project(slug) else {
+        s.error = format!("unknown app `{slug}`");
+        return;
+    };
+    if !project.assets.iter().any(|asset| asset.label == label) {
+        s.error = format!("asset `{label}` not found");
+        return;
+    }
+    s.downloading = true;
+    s.error.clear();
+    s.notice = format!("Downloading {label}…");
+    let slug = project.slug.clone();
+    let label = label.to_string();
+    let Some(handle) = s.handle.clone() else {
+        let outcome = download_named_asset(&slug, &label);
+        finish_download(s, outcome);
+        return;
+    };
+    thread::spawn(move || {
+        let outcome = download_named_asset(&slug, &label);
+        handle.update_if(move |s, _| {
+            finish_download(s, outcome);
+            true
+        });
+    });
+}
+
 fn uninstall_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
-    if s.installing || s.uninstalling {
+    if operation_busy(s) {
         return;
     }
     let Ok(project) = catalog_project(slug) else {
@@ -430,6 +491,16 @@ fn uninstall_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
             true
         });
     });
+}
+
+/// Download one specific asset of the selected project without installing it.
+pub fn download_asset(s: &mut State, label: &str) {
+    let Some(project) = s.selected_project() else {
+        s.error = "select an app first".into();
+        return;
+    };
+    let slug = project.slug.clone();
+    download_project_asset(s, &slug, label);
 }
 
 /// Uninstall the best detected installation of the selected project.
@@ -459,12 +530,24 @@ pub fn uninstall_asset(s: &mut State, label: Option<&str>) {
     uninstall_project_asset(s, &slug, label);
 }
 
+/// Whether one asset can be installed unattended on this machine right now.
+pub fn install_ready(s: &State, asset: &Asset) -> bool {
+    if !directly_installable(asset) {
+        return false;
+    }
+    asset.kind != AssetKind::Mobile
+        || garage_core::asset_mobile_platform(asset)
+            .is_some_and(|platform| s.mobile_platforms.contains(&platform))
+}
+
+/// Whether the project offers any asset installable on this machine right now.
+pub fn installable_now(s: &State, project: &Project) -> bool {
+    project.assets.iter().any(|asset| install_ready(s, asset))
+}
+
 /// Whether the project offers any asset installable on this host.
 pub fn installable(project: &Project) -> bool {
-    project
-        .assets
-        .iter()
-        .any(|asset| asset.kind.installable() && compatible_host(asset) && !asset.url.is_empty())
+    project.assets.iter().any(directly_installable)
 }
 
 pub fn kind_badge(kind: AssetKind) -> &'static str {
