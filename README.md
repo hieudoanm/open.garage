@@ -12,9 +12,13 @@ CLI and server binaries are installed into `~/.local/bin` (or `$GARAGE_BIN_DIR`)
 Desktop apps are installed into `/Applications` when writable, otherwise
 `~/Applications`. Android packages install through `adb` only when a device is
 connected; iOS packages use `xcrun devicectl` when a device is available.
-Browser/editor extensions, packages and other artifacts are downloaded without
-being executed. CLI, desktop and mobile installations can be removed again when
-their installed target is detected.
+Install actions are reserved for compatible artifacts that can be installed
+unattended and used immediately: direct CLI/server binaries, macOS app bundles,
+Linux AppImages, and mobile packages for a connected device. Native installer
+packages, archives, browser/editor extensions and artifacts for other hosts
+remain available through explicit download actions instead. CLI, desktop and
+mobile installations can be removed again when their installed target is
+detected.
 
 ## Commands
 
@@ -24,6 +28,7 @@ cargo test --workspace
 cargo run -p garage-cli -- list
 cargo run -p garage-cli -- assets open.md
 cargo run -p garage-cli -- download open.md --kind cli
+cargo run -p garage-cli -- download open.md --kind cli --all
 cargo run -p garage-cli -- install open.md --kind cli
 cargo run -p garage-cli -- uninstall open.md --kind cli
 cargo run -p garage-cli -- devices

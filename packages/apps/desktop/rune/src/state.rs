@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use garage_core::{AssetKind, Installation, Project};
+use garage_core::{AssetKind, Installation, MobilePlatform, Project};
 use rune::{AppHandle, TextEdit};
 
 /// Which asset family the catalog list is filtered to.
@@ -90,10 +90,14 @@ pub struct State {
     pub hide_empty: bool,
     /// Slug of the project shown in the detail pane.
     pub selected: Option<String>,
+    /// True while a download is running — buttons stay disabled.
+    pub downloading: bool,
     /// True while an install is running — buttons stay disabled.
     pub installing: bool,
     /// True while an uninstall is running — buttons stay disabled.
     pub uninstalling: bool,
+    /// Mobile platforms with a currently connected device.
+    pub mobile_platforms: Vec<MobilePlatform>,
     /// Detected installations for assets of the selected project, keyed by asset label.
     pub installations: HashMap<String, Installation>,
     pub notice: String,
@@ -111,8 +115,10 @@ impl State {
             kind: KindFilter::All,
             hide_empty: false,
             selected: None,
+            downloading: false,
             installing: false,
             uninstalling: false,
+            mobile_platforms: Vec::new(),
             installations: HashMap::new(),
             notice: String::new(),
             error: String::new(),
@@ -124,11 +130,7 @@ impl State {
                 state.selected = catalog
                     .projects
                     .iter()
-                    .find(|project| {
-                        project.assets.iter().any(|asset| {
-                            asset.kind.installable() && garage_core::compatible_host(asset)
-                        })
-                    })
+                    .find(|project| project.assets.iter().any(garage_core::directly_installable))
                     .or_else(|| {
                         catalog
                             .projects
@@ -152,17 +154,26 @@ impl State {
         let Some(project) = self.selected_project() else {
             return;
         };
-        let mobile_devices_available = project
+        self.mobile_platforms.clear();
+        if project
             .assets
             .iter()
             .any(|asset| asset.kind == AssetKind::Mobile)
-            && !garage_core::connected_devices().is_empty();
+        {
+            self.mobile_platforms = garage_core::connected_devices()
+                .into_iter()
+                .map(|device| device.platform)
+                .collect();
+        }
         for asset in project
             .assets
             .iter()
             .filter(|asset| asset.kind.installable())
         {
-            if asset.kind == AssetKind::Mobile && !mobile_devices_available {
+            if asset.kind == AssetKind::Mobile
+                && garage_core::asset_mobile_platform(asset)
+                    .is_none_or(|platform| !self.mobile_platforms.contains(&platform))
+            {
                 continue;
             }
             if let Some(installation) = garage_core::installed_asset(asset) {

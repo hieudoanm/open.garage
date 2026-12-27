@@ -24,6 +24,9 @@ The `garage` binary — thin shell over `garage-core`. Read before editing.
 - **Non-destructive by default.** Replacing an installed binary or `.app`
   requires `--yes`; uninstalling requires the explicit `uninstall` command or
   TUI key, never a side effect of another operation.
+- **Install/download separation.** `install` is only for artifacts core
+  reports as directly installable on this machine; every artifact remains
+  downloadable through `download` or the TUI `d` key.
 - **The TUI is a view.** It reads through the same core API as the
   subcommands — no parallel catalog access, no duplicated filtering logic.
 

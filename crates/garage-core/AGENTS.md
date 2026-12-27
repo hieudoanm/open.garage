@@ -30,17 +30,19 @@ the CLI and the Rune desktop app — read before editing.
 - **No panics on the install path.** Users run installs against partial
   downloads, missing devices and read-only `/Applications` — every failure is
   a typed `GarageError`, never an `unwrap`.
-- **Install honesty.** If a kind cannot truly install on the host (mobile
-  without a device, desktop bundle off-macOS, browser/extension/model), the
-  outcome is `DownloadOnly` with the reason — never silent success.
+- **Install honesty.** `install` means unattended installation with an
+  immediately usable result. Incompatible hosts, manual/native installer
+  packages, archives, non-installable kinds and missing mobile devices are
+  typed errors before download — clients must offer those artifacts through
+  the separate download path instead.
 - **Uninstall precision.** Never guess a mobile package/bundle identifier.
   Use the registry or identity extracted from the artifact; local uninstalls
   must target the deterministic install path.
 - **Streaming, not buffering.** Assets are multi-hundred-megabyte binaries;
   downloads stream to disk with progress callbacks `(done, total)`.
 - **External tools are optional.** `adb`, Xcode tools and friends are
-  detected, not required — their absence degrades to `DownloadOnly`, not an
-  error.
+  detected, not required — their absence is a typed install error, while the
+  independent download path remains available.
 - **Filenames are sanitized.** Asset labels become filesystem names through
   `safe_name` — keep the allowlist conservative.
 

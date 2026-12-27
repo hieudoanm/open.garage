@@ -1,9 +1,42 @@
+use std::ffi::OsString;
+use std::sync::Mutex;
+
 use garage_rune::control::{
     AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, best_installable_asset,
-    cycle_kind, format_size, keep_selection_visible, recommended_assets, select, select_next,
-    select_previous, toggle_hide_empty, uninstall_asset, visible_projects,
+    cycle_kind, download_asset, format_size, install_ready, keep_selection_visible,
+    recommended_assets, select, select_next, select_previous, toggle_hide_empty, uninstall_asset,
+    visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
+
+static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+struct EnvGuard {
+    key: &'static str,
+    original: Option<OsString>,
+}
+
+impl EnvGuard {
+    fn set_path(key: &'static str, value: &std::path::Path) -> Self {
+        let original = std::env::var_os(key);
+        unsafe {
+            std::env::set_var(key, value);
+        }
+        Self { key, original }
+    }
+}
+
+impl Drop for EnvGuard {
+    fn drop(&mut self) {
+        unsafe {
+            if let Some(original) = &self.original {
+                std::env::set_var(self.key, original);
+            } else {
+                std::env::remove_var(self.key);
+            }
+        }
+    }
+}
 
 #[test]
 fn catalog_loads_and_selects_first_project() {
@@ -377,6 +410,7 @@ fn recommended_assets_match_the_host_for_the_selected_app() {
                 | garage_core::AssetKind::Server
         ));
         assert!(garage_core::compatible_host(asset));
+        assert!(garage_core::directly_installable(asset));
         assert!(!asset.url.is_empty());
         assert!(
             project
@@ -403,12 +437,18 @@ fn best_installable_asset_is_the_first_recommendation() {
 
 #[test]
 fn best_installable_asset_follows_desktop_cli_server_priority() {
+    if cfg!(target_os = "windows") {
+        return;
+    }
     let os = if cfg!(target_os = "macos") {
         "apple-darwin"
-    } else if cfg!(target_os = "linux") {
-        "unknown-linux-gnu"
     } else {
-        "pc-windows-msvc"
+        "unknown-linux-gnu"
+    };
+    let suffix = if cfg!(target_os = "macos") {
+        "dmg"
+    } else {
+        "AppImage"
     };
     let project = garage_core::Project {
         slug: "test".into(),
@@ -423,7 +463,7 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
                 garage_core::AssetKind::Cli,
             ),
             grouped_asset(
-                &format!("desktop-app-aarch64-{os}"),
+                &format!("desktop-app-aarch64-{os}.{suffix}"),
                 garage_core::AssetKind::Desktop,
             ),
         ],
@@ -433,9 +473,86 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
 }
 
 #[test]
+fn install_ready_rejects_manual_or_download_only_assets() {
+    let state = State::new();
+    let os = if cfg!(target_os = "macos") {
+        "apple-darwin"
+    } else if cfg!(target_os = "linux") {
+        "unknown-linux-gnu"
+    } else {
+        "pc-windows-msvc"
+    };
+    let suffix = if cfg!(target_os = "macos") {
+        "pkg"
+    } else if cfg!(target_os = "linux") {
+        "deb"
+    } else {
+        "msi"
+    };
+    let manual = grouped_asset(
+        &format!("desktop-app-aarch64-{os}.{suffix}"),
+        garage_core::AssetKind::Desktop,
+    );
+    let extension = grouped_asset(
+        "extension-vscode-app.vsix",
+        garage_core::AssetKind::Extension,
+    );
+    assert!(!install_ready(&state, &manual));
+    assert!(!install_ready(&state, &extension));
+}
+
+#[test]
+fn mobile_install_requires_a_matching_connected_platform() {
+    let mut state = State::new();
+    let apk = grouped_asset("app-android.apk", garage_core::AssetKind::Mobile);
+    state.mobile_platforms.clear();
+    assert!(!install_ready(&state, &apk));
+    state
+        .mobile_platforms
+        .push(garage_core::MobilePlatform::Android);
+    assert!(install_ready(&state, &apk));
+}
+
+#[test]
+fn missing_download_target_resets_busy_state_and_reports_an_error() {
+    let mut state = State::new();
+    download_asset(&mut state, "definitely-not-an-asset");
+    assert!(!state.downloading);
+    assert!(state.error.contains("asset"));
+}
+
+#[test]
 fn missing_uninstall_target_resets_busy_state_and_reports_an_error() {
     let mut state = State::new();
     uninstall_asset(&mut state, Some("definitely-not-an-asset"));
     assert!(!state.uninstalling);
     assert!(state.error.contains("asset") || state.error.contains("installed target"));
+}
+
+#[test]
+fn download_action_uses_the_download_cache_without_installing() {
+    let _lock = ENV_LOCK.lock().expect("environment lock");
+    let temp = tempfile::tempdir().expect("temporary directory");
+    let downloads = temp.path().join("downloads");
+    let _guard = EnvGuard::set_path("GARAGE_DOWNLOAD_DIR", &downloads);
+    let mut state = State::new();
+    let project = state.selected_project().expect("selected project");
+    let asset = project
+        .assets
+        .iter()
+        .find(|asset| !asset.url.is_empty())
+        .expect("downloadable asset");
+    let cached = garage_core::download::download_path(&downloads, asset);
+    std::fs::create_dir_all(cached.parent().expect("cache parent")).expect("cache directory");
+    std::fs::File::create(&cached)
+        .expect("cache file")
+        .set_len(asset.size)
+        .expect("cache size");
+    let label = asset.label.clone();
+
+    download_asset(&mut state, &label);
+
+    assert!(!state.downloading);
+    assert!(state.error.is_empty(), "unexpected error: {}", state.error);
+    assert!(state.notice.contains("downloaded to"));
 }

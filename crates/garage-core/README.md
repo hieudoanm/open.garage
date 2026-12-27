@@ -8,16 +8,15 @@ storefront) is a thin shell over it.
 ## Usage
 
 ```rust
-use garage_core::{catalog, filtered_projects, install_project, AssetKind};
+use garage_core::{filtered_projects, install_project, project};
 
 let projects = filtered_projects(Some("csv"), None)?;
 for project in projects {
     println!("{} — {}", project.slug, project.description);
 }
 
-let outcome = install_project("open.csv", None, None, false, |done, total| {
-    eprintln!("{done}/{total}");
-})?;
+let project = project("open.csv")?;
+let outcome = install_project(project, None, None, false)?;
 println!("{}", outcome.message());
 ```
 
@@ -32,20 +31,26 @@ println!("{}", outcome.message());
 | `plan_install()` / `install_project()` / `install_asset()` | Pick the best asset and install: CLI binaries onto PATH, desktop `.app` bundles into `/Applications`, mobile apps onto connected devices |
 | `installed_asset()` / `uninstall_asset()` / `uninstall_project()` | Detect installed CLI binaries, desktop bundles/AppImages and registered mobile packages, then remove them explicitly |
 | `connected_devices()` / `MobileDevice` / `MobilePlatform` | Detect Android/iOS devices for mobile installs |
-| `InstallOutcome` / `InstallOutcome::message()` | What happened: `Cli` / `Desktop` / `Mobile` / `DownloadOnly` |
+| `directly_installable()` | Whether an artifact supports unattended installation on this host (mobile devices still must be connected) |
+| `InstallOutcome` / `InstallOutcome::message()` | What happened: `Cli` / `Desktop` / `Mobile` |
 
 ## Install semantics
 
-- **CLI/server assets** — download, mark executable, install into the user's
-  local bin directory.
-- **Desktop assets** — on macOS a `.dmg` is mounted, the `.app` copied to
-  `/Applications` (or `~/Applications`), then detached; other platforms fall
-  back to download-only with a reason string.
-- **Mobile assets** — pushed to a connected Android (`adb`) or iOS device;
-  without a device the asset is downloaded with an explanatory
-  `DownloadOnly` outcome.
-- **Non-installable kinds** (`browser`, `extension`, `model`, `other`) never
-  pretend to install — they download and report why.
+`install` means an unattended installation whose result is immediately usable.
+Anything outside that contract remains downloadable, but is rejected by the
+install path before bytes are downloaded.
+
+- **CLI/server assets** — direct binaries download, become executable and
+  install into the user's local bin directory; archived CLI assets are
+  download-only.
+- **Desktop assets** — on macOS a `.dmg` or `.app.zip` installs the `.app`;
+  on Linux an AppImage installs as an executable. Native installer packages
+  (`.msi`, setup `.exe`, `.deb`, `.rpm`, `.pkg`) are download-only.
+- **Mobile assets** — Android `.apk` files install through `adb`; iOS `.ipa`
+  and app archives install through `devicectl`. A matching connected device is
+  required before downloading.
+- **Non-installable kinds** (`browser`, `extension`, `model`, `other`) are
+  download-only.
 - **Uninstall is explicit and identity-based** — CLI/server removal targets
   the deterministic user-bin path; desktop removal targets the detected `.app`
   or AppImage path; mobile removal uses the package/bundle identity recorded

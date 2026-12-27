@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use garage_core::{
-    Asset, AssetKind, catalog, connected_devices, download_asset, download_dir, filtered_projects,
-    install_project, project, uninstall_project,
+    Asset, AssetKind, catalog, connected_devices, directly_installable, download_asset,
+    download_dir, filtered_projects, install_project, project, uninstall_project,
 };
 
 mod tui;
@@ -156,16 +156,26 @@ fn command_assets(app: &str, kind: Option<String>, json: bool) -> Result<(), Str
         );
         return Ok(());
     }
-    let mobile_devices_available = assets.iter().any(|asset| asset.kind == AssetKind::Mobile)
-        && !connected_devices().is_empty();
+    let mobile_platforms = if assets.iter().any(|asset| asset.kind == AssetKind::Mobile) {
+        connected_devices()
+            .into_iter()
+            .map(|device| device.platform)
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     for asset in assets {
-        let mobile_detectable = asset.kind != AssetKind::Mobile || mobile_devices_available;
+        let mobile_detectable = asset.kind != AssetKind::Mobile
+            || garage_core::asset_mobile_platform(asset)
+                .is_some_and(|platform| mobile_platforms.contains(&platform));
+        let install_ready =
+            directly_installable(asset) && (asset.kind != AssetKind::Mobile || mobile_detectable);
         let status = if mobile_detectable && garage_core::installed_asset(asset).is_some() {
             "installed"
-        } else if garage_core::compatible_host(asset) {
-            "host"
+        } else if install_ready {
+            "install"
         } else {
-            "other"
+            "download"
         };
         println!(
             "{:<10} {:<9} {:>12}  {}",
