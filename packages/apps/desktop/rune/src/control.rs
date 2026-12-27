@@ -233,41 +233,22 @@ fn project_order(left: &Project, right: &Project) -> std::cmp::Ordering {
         .then_with(|| left.slug.cmp(&right.slug))
 }
 
-pub fn best_installable_asset(project: &Project) -> Option<&Asset> {
-    for kind in [AssetKind::Desktop, AssetKind::Cli, AssetKind::Server] {
-        let asset = best_host_asset(
-            project
-                .assets_of_kind(kind)
-                .into_iter()
-                .filter(|asset| !asset.url.is_empty()),
-        );
-        if asset.is_some() {
-            return asset;
-        }
-    }
-    None
+pub fn recommended_assets(project: &Project) -> Vec<&Asset> {
+    [AssetKind::Desktop, AssetKind::Cli, AssetKind::Server]
+        .into_iter()
+        .filter_map(|kind| {
+            best_host_asset(
+                project
+                    .assets_of_kind(kind)
+                    .into_iter()
+                    .filter(|asset| !asset.url.is_empty()),
+            )
+        })
+        .collect()
 }
 
-pub fn recommended_projects(project: &Project, limit: usize) -> Vec<&'static Project> {
-    let Ok(catalog) = garage_core::catalog() else {
-        return Vec::new();
-    };
-    let mut projects = catalog
-        .projects
-        .iter()
-        .filter(|candidate| {
-            candidate.slug != project.slug && best_installable_asset(candidate).is_some()
-        })
-        .collect::<Vec<_>>();
-    projects.sort_by(|left, right| {
-        let left_same_section = left.section == project.section;
-        let right_same_section = right.section == project.section;
-        right_same_section
-            .cmp(&left_same_section)
-            .then_with(|| project_order(left, right))
-    });
-    projects.truncate(limit);
-    projects
+pub fn best_installable_asset(project: &Project) -> Option<&Asset> {
+    recommended_assets(project).into_iter().next()
 }
 
 /// Projects matching the current query and kind filter.
@@ -370,10 +351,6 @@ fn finish_install(s: &mut State, outcome: garage_core::Result<garage_core::Insta
             s.notice.clear();
         }
     }
-}
-
-pub fn install_project_best(s: &mut State, slug: &str) {
-    install_project_asset(s, slug, None);
 }
 
 fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {

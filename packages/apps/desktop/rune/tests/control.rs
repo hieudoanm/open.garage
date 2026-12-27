@@ -1,6 +1,6 @@
 use garage_rune::control::{
     AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, best_installable_asset,
-    cycle_kind, format_size, keep_selection_visible, recommended_projects, select, select_next,
+    cycle_kind, format_size, keep_selection_visible, recommended_assets, select, select_next,
     select_previous, toggle_hide_empty, visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
@@ -361,17 +361,15 @@ fn visible_projects_are_sorted_alphabetically() {
 }
 
 #[test]
-fn recommended_projects_match_the_host_and_exclude_the_current_app() {
+fn recommended_assets_match_the_host_for_the_selected_app() {
     let state = State::new();
     let Some(project) = state.selected_project() else {
         return;
     };
-    let recommendations = recommended_projects(project, 3);
+    let recommendations = recommended_assets(project);
     assert!(!recommendations.is_empty());
     assert!(recommendations.len() <= 3);
-    for recommended in recommendations {
-        assert_ne!(recommended.slug, project.slug);
-        let asset = best_installable_asset(recommended).expect("host-installable asset");
+    for asset in recommendations {
         assert!(matches!(
             asset.kind,
             garage_core::AssetKind::Desktop
@@ -380,18 +378,26 @@ fn recommended_projects_match_the_host_and_exclude_the_current_app() {
         ));
         assert!(garage_core::compatible_host(asset));
         assert!(!asset.url.is_empty());
+        assert!(
+            project
+                .assets
+                .iter()
+                .any(|candidate| candidate.label == asset.label)
+        );
     }
 }
 
 #[test]
-fn recommendations_prefer_the_current_section_when_available() {
-    let Ok(project) = garage_core::project("companion.claude.ai") else {
+fn best_installable_asset_is_the_first_recommendation() {
+    let state = State::new();
+    let Some(project) = state.selected_project() else {
         return;
     };
-    let recommendations = recommended_projects(project, 1);
     assert_eq!(
-        recommendations.first().map(|p| p.section.as_str()),
-        Some("Companion")
+        best_installable_asset(project).map(|asset| asset.label.as_str()),
+        recommended_assets(project)
+            .first()
+            .map(|asset| asset.label.as_str())
     );
 }
 

@@ -360,95 +360,15 @@ fn asset_section_card(
     Some(card(children, k))
 }
 
-fn recommendation_card(
-    s: &State,
-    project: &garage_core::Project,
-    asset: &garage_core::Asset,
-    k: &Kit,
-) -> El {
-    let slug = project.slug.clone();
-    col()
-        .key(format!("recommendation-{}", project.slug))
-        .w_full()
-        .items_start()
-        .gap(8.0)
-        .padding(12.0)
-        .fill(theme::with_alpha(k.c.bg_deep, 0.46))
-        .border(1.0, theme::with_alpha(theme::accent(), 0.34))
-        .radius(12.0)
-        .clip_rounded(12.0)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .gap(8.0)
-                .child(
-                    text(project.title.clone())
-                        .font(heading(14.0, 620.0))
-                        .color(k.c.text_base)
-                        .truncate()
-                        .grow(1.0)
-                        .flex_basis(0.0)
-                        .min_w(0.0),
-                )
-                .child(badge(control::kind_badge(asset.kind), theme::cyan(), k)),
-        )
-        .child(
-            text(project.section.clone())
-                .font(k.ty.caption())
-                .color(k.c.text_faint)
-                .truncate(),
-        )
-        .child(
-            text(asset.label.clone())
-                .font(k.ty.mono)
-                .color(k.c.text_muted)
-                .truncate_middle(),
-        )
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .gap(8.0)
-                .child(
-                    text(control::format_size(asset.size))
-                        .font(k.ty.caption())
-                        .color(k.c.text_faint),
-                )
-                .child(el().grow(1.0))
-                .child(
-                    Button::new("Install")
-                        .variant(ButtonVariant::Outline)
-                        .control_size(ControlSize::Small)
-                        .disabled(s.installing)
-                        .on_press(move |s: &mut State| control::install_project_best(s, &slug))
-                        .build(k),
-                ),
-        )
-}
-
 fn recommendations_card(s: &State, project: &garage_core::Project, k: &Kit) -> Option<El> {
-    let recommendations = control::recommended_projects(project, 3);
+    let recommendations = control::recommended_assets(project);
     if recommendations.is_empty() {
-        return None;
-    }
-    let cards = recommendations
-        .into_iter()
-        .filter_map(|recommended| {
-            control::best_installable_asset(recommended)
-                .map(|asset| recommendation_card(s, recommended, asset, k))
-        })
-        .collect::<Vec<_>>();
-    if cards.is_empty() {
         return None;
     }
     Some(card(
         vec![
             label("Recommended for this host", k),
-            el().w_full()
-                .auto_fit_columns(200.0)
-                .gap(10.0)
-                .children(cards),
+            asset_cards(s, &recommendations, k),
         ],
         k,
     ))
