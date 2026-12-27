@@ -17,6 +17,65 @@ pub enum AssetGroup {
     Other,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssetSection {
+    Linux,
+    MacOs,
+    Windows,
+    Android,
+    Ios,
+    JetBrains,
+    VsCode,
+    Zed,
+    Chrome,
+    Firefox,
+    BrowserOther,
+    Other,
+}
+
+impl AssetSection {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Linux => "Linux",
+            Self::MacOs => "macOS",
+            Self::Windows => "Windows",
+            Self::Android => "Android",
+            Self::Ios => "iOS/iPadOS",
+            Self::JetBrains => "JetBrains",
+            Self::VsCode => "VS Code",
+            Self::Zed => "Zed",
+            Self::Chrome => "Chrome (.crx)",
+            Self::Firefox => "Firefox (.xpi)",
+            Self::BrowserOther => "Other (.zip)",
+            Self::Other => "Other",
+        }
+    }
+}
+
+static OS_SECTIONS: [AssetSection; 4] = [
+    AssetSection::Linux,
+    AssetSection::MacOs,
+    AssetSection::Windows,
+    AssetSection::Other,
+];
+static MOBILE_SECTIONS: [AssetSection; 3] = [
+    AssetSection::Android,
+    AssetSection::Ios,
+    AssetSection::Other,
+];
+static EDITOR_SECTIONS: [AssetSection; 4] = [
+    AssetSection::JetBrains,
+    AssetSection::VsCode,
+    AssetSection::Zed,
+    AssetSection::Other,
+];
+static BROWSER_SECTIONS: [AssetSection; 3] = [
+    AssetSection::Chrome,
+    AssetSection::Firefox,
+    AssetSection::BrowserOther,
+];
+static OTHER_SECTIONS: [AssetSection; 1] = [AssetSection::Other];
+
 impl AssetGroup {
     pub const ORDER: [Self; 6] = [
         Self::Desktop,
@@ -35,6 +94,16 @@ impl AssetGroup {
             Self::EditorExtensions => "Editor Extensions",
             Self::BrowserExtensions => "Browser Extensions",
             Self::Other => "Other Assets",
+        }
+    }
+
+    pub fn sections(self) -> &'static [AssetSection] {
+        match self {
+            Self::Desktop | Self::Cli => &OS_SECTIONS,
+            Self::Mobile => &MOBILE_SECTIONS,
+            Self::EditorExtensions => &EDITOR_SECTIONS,
+            Self::BrowserExtensions => &BROWSER_SECTIONS,
+            Self::Other => &OTHER_SECTIONS,
         }
     }
 }
@@ -77,6 +146,78 @@ pub fn asset_group(asset: &Asset) -> AssetGroup {
     }
 }
 
+fn operating_system_section(label: &str) -> AssetSection {
+    if label.contains("linux")
+        || label.ends_with(".appimage")
+        || label.ends_with(".deb")
+        || label.ends_with(".rpm")
+    {
+        AssetSection::Linux
+    } else if label.contains("windows")
+        || label.contains("msvc")
+        || label.ends_with(".exe")
+        || label.ends_with(".msi")
+    {
+        AssetSection::Windows
+    } else if label.contains("macos")
+        || label.contains("darwin")
+        || label.ends_with(".dmg")
+        || label.ends_with(".app.zip")
+    {
+        AssetSection::MacOs
+    } else {
+        AssetSection::Other
+    }
+}
+
+fn mobile_section(label: &str) -> AssetSection {
+    if label.contains("android") || label.ends_with(".apk") || label.ends_with(".aab") {
+        AssetSection::Android
+    } else if label.contains("ios")
+        || label.contains("ipad")
+        || label.ends_with(".ipa")
+        || label.ends_with(".xcarchive.zip")
+        || label.ends_with(".app.zip")
+    {
+        AssetSection::Ios
+    } else {
+        AssetSection::Other
+    }
+}
+
+fn editor_section(label: &str) -> AssetSection {
+    if label.contains("jetbrains") {
+        AssetSection::JetBrains
+    } else if label.contains("vscode") || label.contains("vs-code") {
+        AssetSection::VsCode
+    } else if label.contains("zed") {
+        AssetSection::Zed
+    } else {
+        AssetSection::Other
+    }
+}
+
+fn browser_section(label: &str) -> AssetSection {
+    if label.ends_with(".crx") {
+        AssetSection::Chrome
+    } else if label.ends_with(".xpi") {
+        AssetSection::Firefox
+    } else {
+        AssetSection::BrowserOther
+    }
+}
+
+pub fn asset_section(asset: &Asset) -> AssetSection {
+    let label = asset.label.to_ascii_lowercase();
+    match asset_group(asset) {
+        AssetGroup::Desktop | AssetGroup::Cli => operating_system_section(&label),
+        AssetGroup::Mobile => mobile_section(&label),
+        AssetGroup::EditorExtensions => editor_section(&label),
+        AssetGroup::BrowserExtensions => browser_section(&label),
+        AssetGroup::Other => AssetSection::Other,
+    }
+}
+
 pub fn assets_in_group(project: &Project, group: AssetGroup) -> Vec<&Asset> {
     project
         .assets
@@ -89,11 +230,20 @@ pub fn assets_in_group(project: &Project, group: AssetGroup) -> Vec<&Asset> {
 pub fn visible_projects(s: &State) -> Vec<&'static Project> {
     let query = s.query.text.trim();
     let needle = if query.is_empty() { None } else { Some(query) };
-    filtered_projects(needle, s.kind.kind()).unwrap_or_default()
+    let mut projects = filtered_projects(needle, s.kind.kind()).unwrap_or_default();
+    if s.hide_empty {
+        projects.retain(|project| project.assets.iter().any(|asset| !asset.url.is_empty()));
+    }
+    projects
 }
 
 pub fn cycle_kind(s: &mut State) {
     s.kind = s.kind.cycle();
+    keep_selection_visible(s);
+}
+
+pub fn toggle_hide_empty(s: &mut State) {
+    s.hide_empty = !s.hide_empty;
     keep_selection_visible(s);
 }
 

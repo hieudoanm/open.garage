@@ -1,6 +1,7 @@
 use garage_rune::control::{
-    AssetGroup, asset_group, assets_in_group, cycle_kind, format_size, keep_selection_visible,
-    select, select_next, select_previous, visible_projects,
+    AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, cycle_kind, format_size,
+    keep_selection_visible, select, select_next, select_previous, toggle_hide_empty,
+    visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
 
@@ -218,4 +219,131 @@ fn asset_groups_cover_every_requested_section_without_losing_assets() {
         .map(|group| assets_in_group(&project, *group).len())
         .sum::<usize>();
     assert_eq!(grouped, project.assets.len());
+}
+
+#[test]
+fn asset_sections_split_platforms_and_extension_targets() {
+    let cases = [
+        (
+            "desktop-linux-x86_64.AppImage",
+            garage_core::AssetKind::Desktop,
+            AssetSection::Linux,
+        ),
+        (
+            "desktop-macos-x86_64.dmg",
+            garage_core::AssetKind::Desktop,
+            AssetSection::MacOs,
+        ),
+        (
+            "desktop-windows-x86_64-setup.exe",
+            garage_core::AssetKind::Desktop,
+            AssetSection::Windows,
+        ),
+        (
+            "cli-app-unknown-linux-gnu",
+            garage_core::AssetKind::Cli,
+            AssetSection::Linux,
+        ),
+        (
+            "server-app-apple-darwin",
+            garage_core::AssetKind::Server,
+            AssetSection::MacOs,
+        ),
+        (
+            "cli-app-pc-windows-msvc.exe",
+            garage_core::AssetKind::Cli,
+            AssetSection::Windows,
+        ),
+        (
+            "app-android.apk",
+            garage_core::AssetKind::Mobile,
+            AssetSection::Android,
+        ),
+        (
+            "app-ios.ipa",
+            garage_core::AssetKind::Mobile,
+            AssetSection::Ios,
+        ),
+        (
+            "extension-jetbrains-app.zip",
+            garage_core::AssetKind::Extension,
+            AssetSection::JetBrains,
+        ),
+        (
+            "extension-vscode-app.vsix",
+            garage_core::AssetKind::Extension,
+            AssetSection::VsCode,
+        ),
+        (
+            "extension-zed-app.tar.gz",
+            garage_core::AssetKind::Extension,
+            AssetSection::Zed,
+        ),
+        (
+            "extension-browser-app-v3.crx",
+            garage_core::AssetKind::Extension,
+            AssetSection::Chrome,
+        ),
+        (
+            "app-v3.xpi",
+            garage_core::AssetKind::Browser,
+            AssetSection::Firefox,
+        ),
+        (
+            "app-v3.zip",
+            garage_core::AssetKind::Browser,
+            AssetSection::BrowserOther,
+        ),
+        (
+            "app-safari.zip",
+            garage_core::AssetKind::Other,
+            AssetSection::BrowserOther,
+        ),
+        (
+            "app-chromium.zip",
+            garage_core::AssetKind::Other,
+            AssetSection::BrowserOther,
+        ),
+        (
+            "app-sdk.tar.gz",
+            garage_core::AssetKind::Other,
+            AssetSection::Other,
+        ),
+    ];
+    for (label, kind, expected) in cases {
+        assert_eq!(
+            asset_section(&grouped_asset(label, kind)),
+            expected,
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn hide_empty_toggle_filters_projects_without_downloadable_assets() {
+    let mut state = State::new();
+    let full_count = visible_projects(&state).len();
+    let Some(empty_slug) = garage_core::catalog().ok().and_then(|catalog| {
+        catalog
+            .projects
+            .iter()
+            .find(|project| project.assets.is_empty())
+            .map(|project| project.slug.clone())
+    }) else {
+        return;
+    };
+    state.selected = Some(empty_slug.clone());
+    assert!(visible_projects(&state).iter().any(|p| p.assets.is_empty()));
+
+    toggle_hide_empty(&mut state);
+
+    let filtered = visible_projects(&state);
+    assert!(state.hide_empty);
+    assert!(filtered.len() < full_count);
+    assert!(filtered.iter().all(|p| !p.assets.is_empty()));
+    assert_ne!(state.selected.as_deref(), Some(empty_slug.as_str()));
+
+    toggle_hide_empty(&mut state);
+    assert!(!state.hide_empty);
+    assert_eq!(visible_projects(&state).len(), full_count);
 }

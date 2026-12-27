@@ -1,5 +1,5 @@
 use rune::{Align, Color, El, ScrollSpec, Shape, TextStyle, canvas, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextInput};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Switch, TextInput};
 
 use crate::control;
 use crate::state::State;
@@ -164,7 +164,19 @@ fn project_row(project: &garage_core::Project, selected: bool, k: &Kit) -> El {
 
 fn project_list(s: &State, k: &Kit) -> El {
     let visible = control::visible_projects(s);
-    let mut children = vec![label(format!("{} apps", visible.len()), k)];
+    let mut children = vec![
+        row()
+            .w_full()
+            .items_center()
+            .child(label(format!("{} apps", visible.len()), k))
+            .child(el().grow(1.0))
+            .child(
+                Switch::new(s.hide_empty)
+                    .label("Hide empty")
+                    .on_toggle(|s: &mut State| control::toggle_hide_empty(s))
+                    .build(k),
+            ),
+    ];
     if visible.is_empty() {
         children.push(
             text("No apps match the current filter.")
@@ -289,6 +301,36 @@ fn asset_cards(s: &State, assets: &[&garage_core::Asset], k: &Kit) -> El {
         .children(cards)
 }
 
+fn asset_subsection(
+    s: &State,
+    section: control::AssetSection,
+    assets: &[&garage_core::Asset],
+    k: &Kit,
+) -> El {
+    col()
+        .w_full()
+        .items_start()
+        .gap(8.0)
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .gap(8.0)
+                .child(
+                    text(section.title())
+                        .font(heading(13.0, 620.0))
+                        .color(k.c.text_base),
+                )
+                .child(el().grow(1.0))
+                .child(
+                    text(format!("{}", assets.len()))
+                        .font(k.ty.caption())
+                        .color(k.c.text_faint),
+                ),
+        )
+        .child(asset_cards(s, assets, k))
+}
+
 fn asset_section_card(
     s: &State,
     project: &garage_core::Project,
@@ -299,13 +341,23 @@ fn asset_section_card(
     if assets.is_empty() {
         return None;
     }
-    Some(card(
-        vec![
-            label(format!("{} · {}", group.title(), assets.len()), k),
-            asset_cards(s, &assets, k),
-        ],
-        k,
-    ))
+    let mut children = vec![label(format!("{} · {}", group.title(), assets.len()), k)];
+    for section in group.sections() {
+        let section_assets = assets
+            .iter()
+            .copied()
+            .filter(|asset| control::asset_section(asset) == *section)
+            .collect::<Vec<_>>();
+        if section_assets.is_empty() {
+            continue;
+        }
+        if group == control::AssetGroup::Other {
+            children.push(asset_cards(s, &section_assets, k));
+        } else {
+            children.push(asset_subsection(s, *section, &section_assets, k));
+        }
+    }
+    Some(card(children, k))
 }
 
 fn info_card(s: &State, project: &garage_core::Project, k: &Kit) -> El {

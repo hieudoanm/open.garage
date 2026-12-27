@@ -85,6 +85,7 @@ pub struct State {
     pub handle: Option<AppHandle<State>>,
     pub query: TextEdit,
     pub kind: KindFilter,
+    pub hide_empty: bool,
     /// Slug of the project shown in the detail pane.
     pub selected: Option<String>,
     /// True while an install is running — buttons stay disabled.
@@ -102,6 +103,7 @@ impl State {
             handle: None,
             query: TextEdit::default(),
             kind: KindFilter::All,
+            hide_empty: false,
             selected: None,
             installing: false,
             notice: String::new(),
