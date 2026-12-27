@@ -1,7 +1,7 @@
 use garage_rune::control::{
-    AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, cycle_kind, format_size,
-    keep_selection_visible, select, select_next, select_previous, toggle_hide_empty,
-    visible_projects,
+    AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, best_installable_asset,
+    cycle_kind, format_size, keep_selection_visible, recommended_projects, select, select_next,
+    select_previous, toggle_hide_empty, visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
 
@@ -346,4 +346,82 @@ fn hide_empty_toggle_filters_projects_without_downloadable_assets() {
     toggle_hide_empty(&mut state);
     assert!(!state.hide_empty);
     assert_eq!(visible_projects(&state).len(), full_count);
+}
+
+#[test]
+fn visible_projects_are_sorted_alphabetically() {
+    let state = State::new();
+    let titles = visible_projects(&state)
+        .iter()
+        .map(|project| project.title.to_lowercase())
+        .collect::<Vec<_>>();
+    let mut sorted = titles.clone();
+    sorted.sort();
+    assert_eq!(titles, sorted);
+}
+
+#[test]
+fn recommended_projects_match_the_host_and_exclude_the_current_app() {
+    let state = State::new();
+    let Some(project) = state.selected_project() else {
+        return;
+    };
+    let recommendations = recommended_projects(project, 3);
+    assert!(!recommendations.is_empty());
+    assert!(recommendations.len() <= 3);
+    for recommended in recommendations {
+        assert_ne!(recommended.slug, project.slug);
+        let asset = best_installable_asset(recommended).expect("host-installable asset");
+        assert!(matches!(
+            asset.kind,
+            garage_core::AssetKind::Desktop
+                | garage_core::AssetKind::Cli
+                | garage_core::AssetKind::Server
+        ));
+        assert!(garage_core::compatible_host(asset));
+        assert!(!asset.url.is_empty());
+    }
+}
+
+#[test]
+fn recommendations_prefer_the_current_section_when_available() {
+    let Ok(project) = garage_core::project("companion.claude.ai") else {
+        return;
+    };
+    let recommendations = recommended_projects(project, 1);
+    assert_eq!(
+        recommendations.first().map(|p| p.section.as_str()),
+        Some("Companion")
+    );
+}
+
+#[test]
+fn best_installable_asset_follows_desktop_cli_server_priority() {
+    let os = if cfg!(target_os = "macos") {
+        "apple-darwin"
+    } else if cfg!(target_os = "linux") {
+        "unknown-linux-gnu"
+    } else {
+        "pc-windows-msvc"
+    };
+    let project = garage_core::Project {
+        slug: "test".into(),
+        title: "Test".into(),
+        description: String::new(),
+        url: String::new(),
+        repo: String::new(),
+        section: String::new(),
+        assets: vec![
+            grouped_asset(
+                &format!("cli-app-aarch64-{os}"),
+                garage_core::AssetKind::Cli,
+            ),
+            grouped_asset(
+                &format!("desktop-app-aarch64-{os}"),
+                garage_core::AssetKind::Desktop,
+            ),
+        ],
+    };
+    let asset = best_installable_asset(&project).expect("host-installable asset");
+    assert_eq!(asset.kind, garage_core::AssetKind::Desktop);
 }

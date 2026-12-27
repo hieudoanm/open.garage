@@ -1,8 +1,8 @@
 use std::thread;
 
 use garage_core::{
-    Asset, AssetKind, Project, compatible_host, filtered_projects, install_project,
-    project as catalog_project,
+    Asset, AssetKind, Project, best_host_asset, compatible_host, filtered_projects,
+    install_project, project as catalog_project,
 };
 
 use crate::state::State;
@@ -226,6 +226,50 @@ pub fn assets_in_group(project: &Project, group: AssetGroup) -> Vec<&Asset> {
         .collect()
 }
 
+fn project_order(left: &Project, right: &Project) -> std::cmp::Ordering {
+    left.title
+        .to_lowercase()
+        .cmp(&right.title.to_lowercase())
+        .then_with(|| left.slug.cmp(&right.slug))
+}
+
+pub fn best_installable_asset(project: &Project) -> Option<&Asset> {
+    for kind in [AssetKind::Desktop, AssetKind::Cli, AssetKind::Server] {
+        let asset = best_host_asset(
+            project
+                .assets_of_kind(kind)
+                .into_iter()
+                .filter(|asset| !asset.url.is_empty()),
+        );
+        if asset.is_some() {
+            return asset;
+        }
+    }
+    None
+}
+
+pub fn recommended_projects(project: &Project, limit: usize) -> Vec<&'static Project> {
+    let Ok(catalog) = garage_core::catalog() else {
+        return Vec::new();
+    };
+    let mut projects = catalog
+        .projects
+        .iter()
+        .filter(|candidate| {
+            candidate.slug != project.slug && best_installable_asset(candidate).is_some()
+        })
+        .collect::<Vec<_>>();
+    projects.sort_by(|left, right| {
+        let left_same_section = left.section == project.section;
+        let right_same_section = right.section == project.section;
+        right_same_section
+            .cmp(&left_same_section)
+            .then_with(|| project_order(left, right))
+    });
+    projects.truncate(limit);
+    projects
+}
+
 /// Projects matching the current query and kind filter.
 pub fn visible_projects(s: &State) -> Vec<&'static Project> {
     let query = s.query.text.trim();
@@ -234,6 +278,7 @@ pub fn visible_projects(s: &State) -> Vec<&'static Project> {
     if s.hide_empty {
         projects.retain(|project| project.assets.iter().any(|asset| !asset.url.is_empty()));
     }
+    projects.sort_by(|left, right| project_order(left, right));
     projects
 }
 
@@ -327,21 +372,23 @@ fn finish_install(s: &mut State, outcome: garage_core::Result<garage_core::Insta
     }
 }
 
-/// Install one specific asset of the selected project by label. Real app
-/// launches dispatch the download/install to a worker thread; handle-less
-/// headless states use the same code path synchronously.
-pub fn install_asset(s: &mut State, label: Option<&str>) {
+pub fn install_project_best(s: &mut State, slug: &str) {
+    install_project_asset(s, slug, None);
+}
+
+fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
     if s.installing {
         return;
     }
-    let Some(project) = s.selected_project() else {
-        s.error = "select an app first".into();
+    let Ok(project) = catalog_project(slug) else {
+        s.error = format!("unknown app `{slug}`");
         return;
     };
+    let title = project.title.clone();
     let slug = project.slug.clone();
     s.installing = true;
     s.error.clear();
-    s.notice = format!("Installing {}…", project.title);
+    s.notice = format!("Installing {}…", title);
     let label = label.map(str::to_string);
     let Some(handle) = s.handle.clone() else {
         let outcome = catalog_project(&slug)
@@ -357,6 +404,18 @@ pub fn install_asset(s: &mut State, label: Option<&str>) {
             true
         });
     });
+}
+
+/// Install one specific asset of the selected project by label. Real app
+/// launches dispatch the download/install to a worker thread; handle-less
+/// headless states use the same code path synchronously.
+pub fn install_asset(s: &mut State, label: Option<&str>) {
+    let Some(project) = s.selected_project() else {
+        s.error = "select an app first".into();
+        return;
+    };
+    let slug = project.slug.clone();
+    install_project_asset(s, &slug, label);
 }
 
 /// Whether the project offers any asset installable on this host.
