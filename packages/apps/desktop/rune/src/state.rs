@@ -1,4 +1,6 @@
-use garage_core::{AssetKind, Project};
+use std::collections::HashMap;
+
+use garage_core::{AssetKind, Installation, Project};
 use rune::{AppHandle, TextEdit};
 
 /// Which asset family the catalog list is filtered to.
@@ -90,6 +92,10 @@ pub struct State {
     pub selected: Option<String>,
     /// True while an install is running — buttons stay disabled.
     pub installing: bool,
+    /// True while an uninstall is running — buttons stay disabled.
+    pub uninstalling: bool,
+    /// Detected installations for assets of the selected project, keyed by asset label.
+    pub installations: HashMap<String, Installation>,
     pub notice: String,
     pub error: String,
     pub theme: ThemeMode,
@@ -106,6 +112,8 @@ impl State {
             hide_empty: false,
             selected: None,
             installing: false,
+            uninstalling: false,
+            installations: HashMap::new(),
             notice: String::new(),
             error: String::new(),
             theme: ThemeMode::from_env(),
@@ -135,7 +143,32 @@ impl State {
                 state.error = format!("catalog unavailable: {error}");
             }
         }
+        state.refresh_installations();
         state
+    }
+
+    pub fn refresh_installations(&mut self) {
+        self.installations.clear();
+        let Some(project) = self.selected_project() else {
+            return;
+        };
+        let mobile_devices_available = project
+            .assets
+            .iter()
+            .any(|asset| asset.kind == AssetKind::Mobile)
+            && !garage_core::connected_devices().is_empty();
+        for asset in project
+            .assets
+            .iter()
+            .filter(|asset| asset.kind.installable())
+        {
+            if asset.kind == AssetKind::Mobile && !mobile_devices_available {
+                continue;
+            }
+            if let Some(installation) = garage_core::installed_asset(asset) {
+                self.installations.insert(asset.label.clone(), installation);
+            }
+        }
     }
 
     pub fn with_handle(mut self, handle: AppHandle<State>) -> Self {

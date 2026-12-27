@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io;
 use std::sync::mpsc;
 use std::thread;
@@ -10,6 +11,7 @@ use crossterm::terminal::{
 };
 use garage_core::{
     Asset, Project, catalog, download_asset, download_dir, install_asset, install_project,
+    installed_asset, uninstall_asset,
 };
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -33,6 +35,7 @@ enum Job {
     Download(Asset),
     Install(Asset),
     AutoInstall(String),
+    Uninstall(Asset),
 }
 
 enum Message {
@@ -50,6 +53,7 @@ struct App {
     input: String,
     status: String,
     busy: Option<String>,
+    installations: HashSet<String>,
     should_quit: bool,
 }
 
@@ -58,7 +62,7 @@ impl App {
         let projects = catalog()
             .map(|catalog| catalog.projects.iter().collect())
             .unwrap_or_default();
-        Self {
+        let mut app = Self {
             projects,
             focus: Focus::Apps,
             mode: Mode::Normal,
@@ -66,10 +70,38 @@ impl App {
             asset_cursor: 0,
             filter: String::new(),
             input: String::new(),
-            status: "ready — / filter, Tab pane, d download, i install asset, a auto-install"
-                .into(),
+            status:
+                "ready — / filter, Tab pane, d download, i install, u uninstall, a auto-install"
+                    .into(),
             busy: None,
+            installations: HashSet::new(),
             should_quit: false,
+        };
+        app.refresh_installations();
+        app
+    }
+
+    fn refresh_installations(&mut self) {
+        self.installations.clear();
+        let Some(project) = self.selected_project() else {
+            return;
+        };
+        let mobile_devices_available = project
+            .assets
+            .iter()
+            .any(|asset| asset.kind == garage_core::AssetKind::Mobile)
+            && !garage_core::connected_devices().is_empty();
+        for asset in project
+            .assets
+            .iter()
+            .filter(|asset| asset.kind.installable())
+        {
+            if asset.kind == garage_core::AssetKind::Mobile && !mobile_devices_available {
+                continue;
+            }
+            if installed_asset(asset).is_some() {
+                self.installations.insert(asset.label.clone());
+            }
         }
     }
 
@@ -119,6 +151,7 @@ impl App {
                 if self.app_cursor + 1 < self.visible_projects().len() {
                     self.app_cursor += 1;
                     self.asset_cursor = 0;
+                    self.refresh_installations();
                 }
             }
             Focus::Assets => {
@@ -136,6 +169,7 @@ impl App {
             Focus::Apps => {
                 self.app_cursor = self.app_cursor.saturating_sub(1);
                 self.asset_cursor = 0;
+                self.refresh_installations();
             }
             Focus::Assets => self.asset_cursor = self.asset_cursor.saturating_sub(1),
         }
@@ -179,6 +213,7 @@ pub fn run() -> io::Result<()> {
                         Ok(message) => message,
                         Err(error) => format!("error: {error}"),
                     };
+                    app.refresh_installations();
                 }
             }
         }
@@ -196,6 +231,7 @@ fn spawn_job(app: &mut App, job: Job, tx: &mpsc::Sender<Message>) {
         Job::Download(asset) => format!("downloading {}", asset.label),
         Job::Install(asset) => format!("installing {}", asset.label),
         Job::AutoInstall(slug) => format!("auto-installing {slug}"),
+        Job::Uninstall(asset) => format!("uninstalling {}", asset.label),
     };
     app.busy = Some(label.clone());
     app.status = format!("{label}…");
@@ -225,6 +261,9 @@ fn spawn_job(app: &mut App, job: Job, tx: &mpsc::Sender<Message>) {
             Job::AutoInstall(slug) => garage_core::project(&slug)
                 .and_then(|project| install_project(project, None, None, false))
                 .map(|outcome| outcome.message())
+                .map_err(|error| error.to_string()),
+            Job::Uninstall(asset) => uninstall_asset(&asset)
+                .map(|installation| installation.uninstalled_message())
                 .map_err(|error| error.to_string()),
         };
         let _ = tx.send(Message::Done(result));
@@ -266,6 +305,15 @@ fn handle_key(app: &mut App, code: KeyCode, tx: &mpsc::Sender<Message>) {
                 }
             }
         }
+        KeyCode::Char('u') => {
+            if let Some(asset) = app.selected_asset().cloned() {
+                if installed_asset(&asset).is_some() {
+                    spawn_job(app, Job::Uninstall(asset), tx);
+                } else {
+                    app.status = format!("no installed target detected for {}", asset.label);
+                }
+            }
+        }
         KeyCode::Char('a') => {
             if let Some(project) = app.selected_project() {
                 spawn_job(app, Job::AutoInstall(project.slug.clone()), tx);
@@ -282,6 +330,7 @@ fn handle_search_key(app: &mut App, code: KeyCode) {
             app.filter.clear();
             app.mode = Mode::Normal;
             app.clamp();
+            app.refresh_installations();
         }
         KeyCode::Enter => app.mode = Mode::Normal,
         KeyCode::Backspace => {
@@ -289,12 +338,14 @@ fn handle_search_key(app: &mut App, code: KeyCode) {
             app.filter = app.input.clone();
             app.app_cursor = 0;
             app.asset_cursor = 0;
+            app.refresh_installations();
         }
         KeyCode::Char(ch) => {
             app.input.push(ch);
             app.filter = app.input.clone();
             app.app_cursor = 0;
             app.asset_cursor = 0;
+            app.refresh_installations();
         }
         _ => {}
     }
@@ -428,7 +479,9 @@ fn draw_assets(frame: &mut ratatui::Frame, area: Rect, app: &App) {
                     } else {
                         Style::default()
                     };
-                    let compatible = if garage_core::compatible_host(asset) {
+                    let compatible = if app.installations.contains(&asset.label) {
+                        "installed"
+                    } else if garage_core::compatible_host(asset) {
                         "host"
                     } else {
                         "—"
@@ -448,7 +501,7 @@ fn draw_assets(frame: &mut ratatui::Frame, area: Rect, app: &App) {
         rows,
         [
             Constraint::Length(10),
-            Constraint::Length(5),
+            Constraint::Length(9),
             Constraint::Length(12),
             Constraint::Min(20),
         ],

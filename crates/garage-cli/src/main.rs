@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use garage_core::{
     Asset, AssetKind, catalog, connected_devices, download_asset, download_dir, filtered_projects,
-    install_project, project,
+    install_project, project, uninstall_project,
 };
 
 mod tui;
@@ -70,6 +70,17 @@ enum Command {
         /// Replace an existing binary/app bundle
         #[arg(long)]
         yes: bool,
+    },
+    /// Uninstall a detected app artifact
+    Uninstall {
+        /// Project slug or title
+        app: String,
+        /// Asset kind: cli, server, desktop or mobile
+        #[arg(long)]
+        kind: Option<String>,
+        /// Exact asset label
+        #[arg(long)]
+        asset: Option<String>,
     },
     /// Show connected mobile devices
     Devices {
@@ -145,16 +156,21 @@ fn command_assets(app: &str, kind: Option<String>, json: bool) -> Result<(), Str
         );
         return Ok(());
     }
+    let mobile_devices_available = assets.iter().any(|asset| asset.kind == AssetKind::Mobile)
+        && !connected_devices().is_empty();
     for asset in assets {
-        let compatible = if garage_core::compatible_host(asset) {
+        let mobile_detectable = asset.kind != AssetKind::Mobile || mobile_devices_available;
+        let status = if mobile_detectable && garage_core::installed_asset(asset).is_some() {
+            "installed"
+        } else if garage_core::compatible_host(asset) {
             "host"
         } else {
             "other"
         };
         println!(
-            "{:<10} {:<5} {:>12}  {}",
+            "{:<10} {:<9} {:>12}  {}",
             asset.kind.label(),
-            compatible,
+            status,
             asset.size,
             asset.label
         );
@@ -225,6 +241,15 @@ fn command_install(
     let outcome =
         install_project(project, kind, label.as_deref(), yes).map_err(|error| error.to_string())?;
     println!("{}", outcome.message());
+    Ok(())
+}
+
+fn command_uninstall(app: &str, kind: Option<String>, label: Option<String>) -> Result<(), String> {
+    let kind = parse_kind(kind.as_deref())?;
+    let project = project(app).map_err(|error| error.to_string())?;
+    let outcome =
+        uninstall_project(project, kind, label.as_deref()).map_err(|error| error.to_string())?;
+    println!("{}", outcome.uninstalled_message());
     Ok(())
 }
 
@@ -319,6 +344,7 @@ fn run(cli: Cli) -> Result<(), String> {
             asset,
             yes,
         }) => command_install(&app, kind, asset, yes),
+        Some(Command::Uninstall { app, kind, asset }) => command_uninstall(&app, kind, asset),
         Some(Command::Devices { json }) => command_devices(json),
         Some(Command::Doctor) => {
             command_doctor();

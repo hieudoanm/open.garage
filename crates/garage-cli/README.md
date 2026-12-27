@@ -24,6 +24,7 @@ garage assets open.csv         # release assets for one project
 garage download open.csv       # download without installing
 garage install open.csv        # download + install the best match
 garage install open.csv --kind desktop --yes   # replace existing install
+garage uninstall open.csv      # remove a detected CLI/desktop/mobile install
 garage devices                 # connected Android/iOS devices
 garage doctor                  # environment diagnostics
 garage tui                     # interactive terminal UI
@@ -42,7 +43,9 @@ otherwise.
   exactly why it stopped there
 
 `--yes` replaces an existing binary or app bundle; without it, existing
-installations are left untouched.
+installations are left untouched. `uninstall` removes CLI/server binaries,
+`.app` bundles/AppImages, or mobile packages when their installed identity is
+detected; it never removes download-only browser/editor artifacts.
 
 ## Environment
 

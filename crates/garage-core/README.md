@@ -30,6 +30,7 @@ println!("{}", outcome.message());
 | `host_summary()` / `best_host_asset()` / `compatible_host()` | Detect the running OS/arch and match assets by name tokens (`darwin`, `aarch64`…) |
 | `download_asset()` / `download_dir()` | Streaming downloads into `~/.open.garage/downloads` (overridable) |
 | `plan_install()` / `install_project()` / `install_asset()` | Pick the best asset and install: CLI binaries onto PATH, desktop `.app` bundles into `/Applications`, mobile apps onto connected devices |
+| `installed_asset()` / `uninstall_asset()` / `uninstall_project()` | Detect installed CLI binaries, desktop bundles/AppImages and registered mobile packages, then remove them explicitly |
 | `connected_devices()` / `MobileDevice` / `MobilePlatform` | Detect Android/iOS devices for mobile installs |
 | `InstallOutcome` / `InstallOutcome::message()` | What happened: `Cli` / `Desktop` / `Mobile` / `DownloadOnly` |
 
@@ -45,6 +46,11 @@ println!("{}", outcome.message());
   `DownloadOnly` outcome.
 - **Non-installable kinds** (`browser`, `extension`, `model`, `other`) never
   pretend to install — they download and report why.
+- **Uninstall is explicit and identity-based** — CLI/server removal targets
+  the deterministic user-bin path; desktop removal targets the detected `.app`
+  or AppImage path; mobile removal uses the package/bundle identity recorded
+  during install or recovered from the cached artifact. Download-only kinds
+  are never uninstalled.
 
 ## Configuration
 

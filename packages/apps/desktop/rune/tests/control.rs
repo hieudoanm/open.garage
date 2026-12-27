@@ -1,7 +1,7 @@
 use garage_rune::control::{
     AssetGroup, AssetSection, asset_group, asset_section, assets_in_group, best_installable_asset,
     cycle_kind, format_size, keep_selection_visible, recommended_assets, select, select_next,
-    select_previous, toggle_hide_empty, visible_projects,
+    select_previous, toggle_hide_empty, uninstall_asset, visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
 
@@ -430,4 +430,12 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
     };
     let asset = best_installable_asset(&project).expect("host-installable asset");
     assert_eq!(asset.kind, garage_core::AssetKind::Desktop);
+}
+
+#[test]
+fn missing_uninstall_target_resets_busy_state_and_reports_an_error() {
+    let mut state = State::new();
+    uninstall_asset(&mut state, Some("definitely-not-an-asset"));
+    assert!(!state.uninstalling);
+    assert!(state.error.contains("asset") || state.error.contains("installed target"));
 }

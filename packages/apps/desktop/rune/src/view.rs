@@ -214,9 +214,12 @@ fn project_list(s: &State, k: &Kit) -> El {
         )
 }
 
-fn compatibility_badge(asset: &garage_core::Asset, k: &Kit) -> El {
+fn compatibility_badge(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
     use garage_core::AssetKind;
 
+    if garage_core::compatible_host(asset) && s.installations.contains_key(&asset.label) {
+        return badge("installed", theme::success(), k);
+    }
     match asset.kind {
         AssetKind::Mobile => badge("device", theme::cyan(), k),
         AssetKind::Browser | AssetKind::Extension | AssetKind::Model | AssetKind::Other => {
@@ -228,9 +231,12 @@ fn compatibility_badge(asset: &garage_core::Asset, k: &Kit) -> El {
 }
 
 fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
-    let asset_label = asset.label.clone();
+    let install_label = asset.label.clone();
+    let uninstall_label = asset.label.clone();
     let installable = asset.kind.installable();
     let compatible = garage_core::compatible_host(asset);
+    let installed = compatible && s.installations.contains_key(&asset.label);
+    let busy = s.installing || s.uninstalling;
     let border = if compatible {
         theme::with_alpha(theme::accent(), 0.34)
     } else {
@@ -246,13 +252,22 @@ fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
                 .color(k.c.text_faint),
         )
         .child(el().grow(1.0));
-    if installable {
+    if installable && installed {
+        footer = footer.child(
+            Button::new("Uninstall")
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Small)
+                .disabled(busy)
+                .on_press(move |s: &mut State| control::uninstall_asset(s, Some(&uninstall_label)))
+                .build(k),
+        );
+    } else if installable {
         footer = footer.child(
             Button::new("Install")
                 .variant(ButtonVariant::Outline)
                 .control_size(ControlSize::Small)
-                .disabled(s.installing || !compatible)
-                .on_press(move |s: &mut State| control::install_asset(s, Some(&asset_label)))
+                .disabled(busy || !compatible)
+                .on_press(move |s: &mut State| control::install_asset(s, Some(&install_label)))
                 .build(k),
         );
     } else {
@@ -279,7 +294,7 @@ fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
                 .gap(6.0)
                 .child(badge(control::kind_badge(asset.kind), theme::cyan(), k))
                 .child(el().grow(1.0))
-                .child(compatibility_badge(asset, k)),
+                .child(compatibility_badge(s, asset, k)),
         )
         .child(
             text(asset.label.clone())
@@ -401,15 +416,28 @@ fn info_card(s: &State, project: &garage_core::Project, k: &Kit) -> El {
     ];
 
     if control::installable(project) {
+        let best_installed = control::best_installable_asset(project)
+            .is_some_and(|asset| s.installations.contains_key(&asset.label));
+        let busy = s.installing || s.uninstalling;
         children.push(
             Button::new(if s.installing {
                 "Installing…"
+            } else if s.uninstalling {
+                "Uninstalling…"
+            } else if best_installed {
+                "Uninstall best match"
             } else {
                 "Install best match"
             })
             .variant(ButtonVariant::Submit)
-            .disabled(s.installing)
-            .on_press(|s: &mut State, _: &mut rune::Tx| control::install_selected(s))
+            .disabled(busy)
+            .on_press(move |s: &mut State, _: &mut rune::Tx| {
+                if best_installed {
+                    control::uninstall_selected(s);
+                } else {
+                    control::install_selected(s);
+                }
+            })
             .build(k)
             .w_full(),
         );

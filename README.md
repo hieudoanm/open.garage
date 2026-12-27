@@ -13,7 +13,8 @@ Desktop apps are installed into `/Applications` when writable, otherwise
 `~/Applications`. Android packages install through `adb` only when a device is
 connected; iOS packages use `xcrun devicectl` when a device is available.
 Browser/editor extensions, packages and other artifacts are downloaded without
-being executed.
+being executed. CLI, desktop and mobile installations can be removed again when
+their installed target is detected.
 
 ## Commands
 
@@ -24,6 +25,7 @@ cargo run -p garage-cli -- list
 cargo run -p garage-cli -- assets open.md
 cargo run -p garage-cli -- download open.md --kind cli
 cargo run -p garage-cli -- install open.md --kind cli
+cargo run -p garage-cli -- uninstall open.md --kind cli
 cargo run -p garage-cli -- devices
 cargo run -p garage-cli -- doctor
 cargo run -p garage-cli -- tui

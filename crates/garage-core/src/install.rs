@@ -5,8 +5,12 @@ use std::process::Command;
 use crate::device::{MobilePlatform, android_devices, connected_devices, ios_devices};
 use crate::download::{download_asset, download_dir};
 use crate::error::{GarageError, Result};
+use crate::installation::{
+    Installation, android_package_id, android_packages, applications_dir, asset_mobile_platform,
+    bin_dir, executable_name, ios_bundle_id, record_installation,
+};
 use crate::model::{Asset, AssetKind, Project};
-use crate::platform::best_host_asset;
+use crate::platform::{best_host_asset, compatible_host};
 
 #[derive(Debug, Clone)]
 pub struct InstallPlan<'a> {
@@ -88,17 +92,6 @@ pub fn plan_install<'a>(
     Err(GarageError::NoAsset(format!("{} ({wanted})", project.slug)))
 }
 
-fn asset_mobile_platform(asset: &Asset) -> Option<MobilePlatform> {
-    let name = asset.label.to_lowercase();
-    if name.ends_with(".apk") || name.ends_with(".aab") || name.contains("android") {
-        Some(MobilePlatform::Android)
-    } else if name.ends_with(".ipa") || name.contains("ios") || name.contains("xcarchive") {
-        Some(MobilePlatform::Ios)
-    } else {
-        None
-    }
-}
-
 fn best_mobile_asset(assets: &[Asset]) -> Result<Option<&Asset>> {
     let devices = connected_devices();
     if devices.is_empty() {
@@ -128,54 +121,81 @@ pub fn install_project(
     install_asset(plan.asset, overwrite, |_, _| {})
 }
 
+pub fn uninstall_project(
+    project: &Project,
+    kind: Option<AssetKind>,
+    asset_label: Option<&str>,
+) -> Result<Installation> {
+    if asset_label.is_some() {
+        let plan = plan_install(project, kind, asset_label)?;
+        return crate::installation::uninstall_asset(plan.asset);
+    }
+    let kinds = kind.map_or_else(
+        || {
+            vec![
+                AssetKind::Desktop,
+                AssetKind::Cli,
+                AssetKind::Server,
+                AssetKind::Mobile,
+            ]
+        },
+        |kind| vec![kind],
+    );
+    for kind in kinds {
+        for asset in project.assets_of_kind(kind) {
+            if compatible_host(asset) && crate::installation::installed_asset(asset).is_some() {
+                return crate::installation::uninstall_asset(asset);
+            }
+        }
+    }
+    Err(GarageError::NotFound(format!(
+        "installed target for {}",
+        project.slug
+    )))
+}
+
+fn installation_for_outcome(
+    outcome: &InstallOutcome,
+    mobile_package: Option<String>,
+) -> Option<Installation> {
+    match outcome {
+        InstallOutcome::Cli { binary } => Some(Installation::Cli {
+            binary: binary.clone(),
+        }),
+        InstallOutcome::Desktop { app } => Some(Installation::Desktop { app: app.clone() }),
+        InstallOutcome::Mobile { platform, device } => {
+            mobile_package.map(|package| Installation::Mobile {
+                platform: *platform,
+                device: device.clone(),
+                package,
+            })
+        }
+        InstallOutcome::DownloadOnly { .. } => None,
+    }
+}
+
 pub fn install_asset(
     asset: &Asset,
     overwrite: bool,
     progress: impl FnMut(u64, u64),
 ) -> Result<InstallOutcome> {
     let path = download_asset(asset, &download_dir(), progress)?;
-    match asset.kind {
-        AssetKind::Cli | AssetKind::Server => install_cli(asset, &path, overwrite),
-        AssetKind::Desktop => install_desktop(asset, &path, overwrite),
-        AssetKind::Mobile => install_mobile(asset, &path),
-        _ => Ok(InstallOutcome::DownloadOnly {
-            path,
-            reason: format!("{} assets are not auto-installed", asset.kind.label()),
-        }),
+    let (outcome, mobile_package) = match asset.kind {
+        AssetKind::Cli | AssetKind::Server => (install_cli(asset, &path, overwrite)?, None),
+        AssetKind::Desktop => (install_desktop(asset, &path, overwrite)?, None),
+        AssetKind::Mobile => install_mobile(asset, &path)?,
+        _ => (
+            InstallOutcome::DownloadOnly {
+                path,
+                reason: format!("{} assets are not auto-installed", asset.kind.label()),
+            },
+            None,
+        ),
+    };
+    if let Some(installation) = installation_for_outcome(&outcome, mobile_package) {
+        record_installation(asset, &installation);
     }
-}
-
-fn bin_dir() -> PathBuf {
-    std::env::var_os("GARAGE_BIN_DIR")
-        .map(PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|home| home.join(".local/bin")))
-        .unwrap_or_else(|| PathBuf::from("bin"))
-}
-
-fn executable_name(asset: &Asset) -> String {
-    let mut name = asset.label.trim_end_matches(".exe").to_lowercase();
-    for prefix in ["cli-", "server-"] {
-        if let Some(rest) = name.strip_prefix(prefix) {
-            name = rest.to_string();
-        }
-    }
-    for token in [
-        "aarch64-apple-darwin",
-        "x86_64-apple-darwin",
-        "aarch64-unknown-linux-gnu",
-        "x86_64-unknown-linux-gnu",
-        "aarch64-pc-windows-msvc",
-        "x86_64-pc-windows-msvc",
-        "darwin-arm64",
-        "darwin-amd64",
-        "linux-arm64",
-        "linux-amd64",
-        "windows-arm64",
-        "windows-amd64",
-    ] {
-        name = name.replace(token, "");
-    }
-    name.trim_matches('-').replace('_', "-")
+    Ok(outcome)
 }
 
 fn copy_file(source: &Path, destination: &Path, overwrite: bool) -> Result<()> {
@@ -220,16 +240,6 @@ fn install_cli(asset: &Asset, path: &Path, overwrite: bool) -> Result<InstallOut
     Ok(InstallOutcome::Cli {
         binary: destination,
     })
-}
-
-fn applications_dir() -> Result<PathBuf> {
-    let system = PathBuf::from("/Applications");
-    if cfg!(target_os = "macos") && system.is_dir() && fs::metadata(&system).is_ok() {
-        return Ok(system);
-    }
-    let home = dirs::home_dir()
-        .ok_or_else(|| GarageError::Unsupported("cannot locate home directory".into()))?;
-    Ok(home.join("Applications"))
 }
 
 fn run(program: &str, args: &[&str]) -> Result<String> {
@@ -349,7 +359,7 @@ fn install_desktop(asset: &Asset, path: &Path, overwrite: bool) -> Result<Instal
     })
 }
 
-fn install_mobile(asset: &Asset, path: &Path) -> Result<InstallOutcome> {
+fn install_mobile(asset: &Asset, path: &Path) -> Result<(InstallOutcome, Option<String>)> {
     let lower = asset.label.to_lowercase();
     if lower.ends_with(".apk") {
         let device = android_devices().into_iter().next().ok_or_else(|| {
@@ -357,19 +367,28 @@ fn install_mobile(asset: &Asset, path: &Path) -> Result<InstallOutcome> {
                 "no Android device connected; enable adb debugging and connect a phone".into(),
             )
         })?;
+        let before = android_packages(&device.id);
         run(
             "adb",
             &["-s", &device.id, "install", "-r", &path.to_string_lossy()],
         )?;
-        return Ok(InstallOutcome::Mobile {
-            platform: MobilePlatform::Android,
-            device: device.id,
+        let package = android_package_id(path).or_else(|| {
+            let after = android_packages(&device.id);
+            after.into_iter().find(|package| !before.contains(package))
         });
+        return Ok((
+            InstallOutcome::Mobile {
+                platform: MobilePlatform::Android,
+                device: device.id,
+            },
+            package,
+        ));
     }
     if lower.ends_with(".ipa") || lower.ends_with(".app.zip") || lower.contains("xcarchive") {
         let device = ios_devices().into_iter().next().ok_or_else(|| {
             GarageError::Device("no iOS device connected and available to devicectl".into())
         })?;
+        let package = ios_bundle_id(path);
         run(
             "xcrun",
             &[
@@ -377,15 +396,18 @@ fn install_mobile(asset: &Asset, path: &Path) -> Result<InstallOutcome> {
                 "device",
                 "install",
                 "app",
-                &path.to_string_lossy(),
                 "--device",
                 &device.id,
+                &path.to_string_lossy(),
             ],
         )?;
-        return Ok(InstallOutcome::Mobile {
-            platform: MobilePlatform::Ios,
-            device: device.id,
-        });
+        return Ok((
+            InstallOutcome::Mobile {
+                platform: MobilePlatform::Ios,
+                device: device.id,
+            },
+            package,
+        ));
     }
     Err(GarageError::Unsupported(format!(
         "cannot install mobile asset {}",

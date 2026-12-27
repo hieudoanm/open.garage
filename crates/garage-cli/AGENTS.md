@@ -22,7 +22,8 @@ The `garage` binary — thin shell over `garage-core`. Read before editing.
   `.map_err(|error| error.to_string())` and print plainly — no debug
   formatting, no panics for missing apps or unknown asset kinds.
 - **Non-destructive by default.** Replacing an installed binary or `.app`
-  requires `--yes`; keep it that way.
+  requires `--yes`; uninstalling requires the explicit `uninstall` command or
+  TUI key, never a side effect of another operation.
 - **The TUI is a view.** It reads through the same core API as the
   subcommands — no parallel catalog access, no duplicated filtering logic.
 

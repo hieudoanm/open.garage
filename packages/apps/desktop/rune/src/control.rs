@@ -2,7 +2,7 @@ use std::thread;
 
 use garage_core::{
     Asset, AssetKind, Project, best_host_asset, compatible_host, filtered_projects,
-    install_project, project as catalog_project,
+    install_project, project as catalog_project, uninstall_project as core_uninstall_project,
 };
 
 use crate::state::State;
@@ -283,6 +283,7 @@ pub fn keep_selection_visible(s: &mut State) {
         .is_some_and(|slug| visible.iter().any(|p| p.slug == slug));
     if !current_visible {
         s.selected = visible.first().map(|p| p.slug.clone());
+        s.refresh_installations();
     }
 }
 
@@ -294,6 +295,7 @@ pub fn select(s: &mut State, slug: &str) {
     s.selected = Some(slug.to_string());
     s.notice.clear();
     s.error.clear();
+    s.refresh_installations();
 }
 
 pub fn select_next(s: &mut State) {
@@ -317,6 +319,7 @@ fn step_selection(s: &mut State, delta: isize) {
     let len = visible.len() as isize;
     let next = (current + delta).rem_euclid(len);
     s.selected = Some(visible[next as usize].slug.clone());
+    s.refresh_installations();
 }
 
 pub fn format_size(bytes: u64) -> String {
@@ -351,10 +354,26 @@ fn finish_install(s: &mut State, outcome: garage_core::Result<garage_core::Insta
             s.notice.clear();
         }
     }
+    s.refresh_installations();
+}
+
+fn finish_uninstall(s: &mut State, outcome: garage_core::Result<garage_core::Installation>) {
+    s.uninstalling = false;
+    match outcome {
+        Ok(installation) => {
+            s.notice = installation.uninstalled_message();
+            s.error.clear();
+        }
+        Err(error) => {
+            s.error = error.to_string();
+            s.notice.clear();
+        }
+    }
+    s.refresh_installations();
 }
 
 fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
-    if s.installing {
+    if s.installing || s.uninstalling {
         return;
     }
     let Ok(project) = catalog_project(slug) else {
@@ -383,6 +402,41 @@ fn install_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
     });
 }
 
+fn uninstall_project_asset(s: &mut State, slug: &str, label: Option<&str>) {
+    if s.installing || s.uninstalling {
+        return;
+    }
+    let Ok(project) = catalog_project(slug) else {
+        s.error = format!("unknown app `{slug}`");
+        return;
+    };
+    let title = project.title.clone();
+    let slug = project.slug.clone();
+    s.uninstalling = true;
+    s.error.clear();
+    s.notice = format!("Uninstalling {}…", title);
+    let label = label.map(str::to_string);
+    let Some(handle) = s.handle.clone() else {
+        let outcome = catalog_project(&slug)
+            .and_then(|project| core_uninstall_project(project, None, label.as_deref()));
+        finish_uninstall(s, outcome);
+        return;
+    };
+    thread::spawn(move || {
+        let outcome = catalog_project(&slug)
+            .and_then(|project| core_uninstall_project(project, None, label.as_deref()));
+        handle.update_if(move |s, _| {
+            finish_uninstall(s, outcome);
+            true
+        });
+    });
+}
+
+/// Uninstall the best detected installation of the selected project.
+pub fn uninstall_selected(s: &mut State) {
+    uninstall_asset(s, None);
+}
+
 /// Install one specific asset of the selected project by label. Real app
 /// launches dispatch the download/install to a worker thread; handle-less
 /// headless states use the same code path synchronously.
@@ -393,6 +447,16 @@ pub fn install_asset(s: &mut State, label: Option<&str>) {
     };
     let slug = project.slug.clone();
     install_project_asset(s, &slug, label);
+}
+
+/// Uninstall one specific detected asset of the selected project by label.
+pub fn uninstall_asset(s: &mut State, label: Option<&str>) {
+    let Some(project) = s.selected_project() else {
+        s.error = "select an app first".into();
+        return;
+    };
+    let slug = project.slug.clone();
+    uninstall_project_asset(s, &slug, label);
 }
 
 /// Whether the project offers any asset installable on this host.

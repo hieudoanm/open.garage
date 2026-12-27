@@ -12,6 +12,7 @@ the CLI and the Rune desktop app — read before editing.
 | `src/platform.rs` | Host OS/arch detection and asset-name matching |
 | `src/download.rs` | `GARAGE_HOME` resolution, streaming downloads, safe filenames |
 | `src/install.rs` | Install planning (`plan_install`) and execution per asset kind |
+| `src/installation.rs` | Installation registry, detection and uninstall execution |
 | `src/device.rs` | Android/iOS device detection via external tools |
 | `src/error.rs` | `GarageError`/`Result` |
 | `data/catalog.json` | Generated catalog snapshot — never hand-edit |
@@ -32,6 +33,9 @@ the CLI and the Rune desktop app — read before editing.
 - **Install honesty.** If a kind cannot truly install on the host (mobile
   without a device, desktop bundle off-macOS, browser/extension/model), the
   outcome is `DownloadOnly` with the reason — never silent success.
+- **Uninstall precision.** Never guess a mobile package/bundle identifier.
+  Use the registry or identity extracted from the artifact; local uninstalls
+  must target the deterministic install path.
 - **Streaming, not buffering.** Assets are multi-hundred-megabyte binaries;
   downloads stream to disk with progress callbacks `(done, total)`.
 - **External tools are optional.** `adb`, Xcode tools and friends are
