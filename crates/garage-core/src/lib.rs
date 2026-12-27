@@ -12,4 +12,4 @@ pub use download::{download_asset, download_dir};
 pub use error::{GarageError, Result};
 pub use install::{InstallOutcome, InstallPlan, install_asset, install_project, plan_install};
 pub use model::{Asset, AssetKind, Catalog, Project};
-pub use platform::{best_host_asset, compatible_host};
+pub use platform::{best_host_asset, compatible_host, host_summary};

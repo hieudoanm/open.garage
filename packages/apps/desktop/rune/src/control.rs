@@ -1,4 +1,9 @@
-use garage_core::{AssetKind, Project, filtered_projects, install_project};
+use std::thread;
+
+use garage_core::{
+    AssetKind, Project, compatible_host, filtered_projects, install_project,
+    project as catalog_project,
+};
 
 use crate::state::State;
 
@@ -75,25 +80,12 @@ pub fn format_size(bytes: u64) -> String {
     }
 }
 
-/// Install the best asset of the selected project for this host. Runs
-/// synchronously — large downloads block the UI thread for now.
+/// Install the best asset of the selected project for this host.
 pub fn install_selected(s: &mut State) {
     install_asset(s, None);
 }
 
-/// Install one specific asset of the selected project by label.
-pub fn install_asset(s: &mut State, label: Option<&str>) {
-    if s.installing {
-        return;
-    }
-    let Some(project) = s.selected_project() else {
-        s.error = "select an app first".into();
-        return;
-    };
-    s.installing = true;
-    s.error.clear();
-    s.notice = format!("Installing {}…", project.title);
-    let outcome = install_project(project, None, label, false);
+fn finish_install(s: &mut State, outcome: garage_core::Result<garage_core::InstallOutcome>) {
     s.installing = false;
     match outcome {
         Ok(outcome) => {
@@ -107,12 +99,44 @@ pub fn install_asset(s: &mut State, label: Option<&str>) {
     }
 }
 
+/// Install one specific asset of the selected project by label. Real app
+/// launches dispatch the download/install to a worker thread; handle-less
+/// headless states use the same code path synchronously.
+pub fn install_asset(s: &mut State, label: Option<&str>) {
+    if s.installing {
+        return;
+    }
+    let Some(project) = s.selected_project() else {
+        s.error = "select an app first".into();
+        return;
+    };
+    let slug = project.slug.clone();
+    s.installing = true;
+    s.error.clear();
+    s.notice = format!("Installing {}…", project.title);
+    let label = label.map(str::to_string);
+    let Some(handle) = s.handle.clone() else {
+        let outcome = catalog_project(&slug)
+            .and_then(|project| install_project(project, None, label.as_deref(), false));
+        finish_install(s, outcome);
+        return;
+    };
+    thread::spawn(move || {
+        let outcome = catalog_project(&slug)
+            .and_then(|project| install_project(project, None, label.as_deref(), false));
+        handle.update_if(move |s, _| {
+            finish_install(s, outcome);
+            true
+        });
+    });
+}
+
 /// Whether the project offers any asset installable on this host.
 pub fn installable(project: &Project) -> bool {
     project
         .assets
         .iter()
-        .any(|asset| asset.kind.installable() && !asset.url.is_empty())
+        .any(|asset| asset.kind.installable() && compatible_host(asset) && !asset.url.is_empty())
 }
 
 pub fn kind_badge(kind: AssetKind) -> &'static str {

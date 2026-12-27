@@ -116,3 +116,24 @@ fn formats_sizes() {
     assert_eq!(format_size(3 * 1024 * 1024 * 1024), "3.0 GB");
     assert_eq!(format_size(1536), "1.5 KB");
 }
+
+#[test]
+fn installable_requires_host_compatibility() {
+    let project = garage_core::Project {
+        slug: "test".into(),
+        title: "Test".into(),
+        description: String::new(),
+        url: String::new(),
+        repo: String::new(),
+        section: String::new(),
+        assets: vec![garage_core::Asset {
+            app: "test".into(),
+            platform: "cli".into(),
+            label: "cli-test-no-known-operating-system".into(),
+            size: 1,
+            url: "https://example.com/asset".into(),
+            kind: garage_core::AssetKind::Cli,
+        }],
+    };
+    assert!(!garage_rune::control::installable(&project));
+}

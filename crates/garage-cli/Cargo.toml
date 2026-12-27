@@ -4,11 +4,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Open Garage command-line and terminal app installer"
 
 [dependencies]
 clap.workspace = true
 crossterm.workspace = true
+dirs.workspace = true
 garage-core = { path = "../garage-core" }
 ratatui.workspace = true
 serde_json.workspace = true

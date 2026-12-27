@@ -12,50 +12,44 @@ describe('downloads page', () => {
 
   it('renders the fleet tagline', () => {
     expect(html).toContain('Download the fleet');
+    expect(html).toContain('migrated into open.garage');
   });
 
-  it('renders the desktop section with fleet apps', () => {
-    expect(html).toContain('Desktop</h2>');
+  it('renders real catalog sections and apps', () => {
+    for (const text of [
+      'Desktop',
+      'Command line',
+      'Mobile',
+      'Browser extensions',
+    ]) {
+      expect(html).toContain(text);
+    }
     for (const app of [
-      'open.drop',
-      'open.system',
-      'open.csv',
+      'mars',
       'open.md',
-      'open.colors',
-      'open.pokers',
+      'open.deck',
+      'companion.youtube.com',
     ]) {
       expect(html).toContain(app);
     }
   });
 
-  it('renders the command-line section with fleet tools', () => {
-    expect(html).toContain('Command line</h2>');
-    for (const tool of [
-      'open.voice',
-      'open.vectors',
-      'open.cv',
-      'open.api',
-      'open.swiss.manager',
-      'omni',
-    ]) {
-      expect(html).toContain(tool);
-    }
-  });
-
-  it('links every app to its repository and releases', () => {
-    expect(html).toContain('https://github.com/hieudoanm/open.drop/releases');
-    expect(html).toContain('https://github.com/hieudoanm/open.voice/releases');
-    expect(html).toContain('https://github.com/hieudoanm/omni');
-  });
-
-  it('shows install one-liners for the apps', () => {
+  it('links to migrated repositories and direct release assets', () => {
+    expect(html).toContain('https://github.com/hieudoanm/mars');
+    expect(html).toContain('https://github.com/hieudoanm/open.md/releases');
     expect(html).toContain(
-      'curl -fsSL https://github.com/hieudoanm/open.voice/raw/master/scripts/install.sh'
+      'releases/latest/download/cli-open-md-aarch64-apple-darwin'
     );
   });
 
-  it('explains how installing works in the panel', () => {
-    expect(html).toContain('How installing works');
-    expect(html).toContain('plain-bash install script');
+  it('shows garage commands for local and mobile installs', () => {
+    expect(html).toContain('garage install open.colors --kind cli');
+    expect(html).toContain('garage install mars --kind desktop');
+    expect(html).toContain('garage install open.deck --kind mobile');
+  });
+
+  it('explains device-dependent mobile installation', () => {
+    expect(html).toContain('mobile');
+    expect(html).toContain('phone is connected');
   });
 });

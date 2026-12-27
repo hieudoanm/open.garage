@@ -21,7 +21,10 @@ pub fn project(slug: &str) -> Result<&'static Project> {
         .ok_or_else(|| GarageError::NotFound(format!("project `{slug}`")))
 }
 
-pub fn filtered_projects(query: Option<&str>, kind: Option<AssetKind>) -> Result<Vec<&'static Project>> {
+pub fn filtered_projects(
+    query: Option<&str>,
+    kind: Option<AssetKind>,
+) -> Result<Vec<&'static Project>> {
     let needle = query.unwrap_or_default().trim().to_lowercase();
     Ok(catalog()?
         .projects

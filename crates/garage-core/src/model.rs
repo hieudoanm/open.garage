@@ -71,12 +71,18 @@ impl AssetKind {
     }
 
     pub fn installable(self) -> bool {
-        matches!(self, Self::Cli | Self::Server | Self::Desktop | Self::Mobile)
+        matches!(
+            self,
+            Self::Cli | Self::Server | Self::Desktop | Self::Mobile
+        )
     }
 }
 
 impl Project {
     pub fn assets_of_kind(&self, kind: AssetKind) -> Vec<&Asset> {
-        self.assets.iter().filter(|asset| asset.kind == kind).collect()
+        self.assets
+            .iter()
+            .filter(|asset| asset.kind == kind)
+            .collect()
     }
 }

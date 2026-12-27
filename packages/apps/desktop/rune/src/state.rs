@@ -92,6 +92,8 @@ pub struct State {
     pub notice: String,
     pub error: String,
     pub theme: ThemeMode,
+    /// Detected host platform shown beside assets and used by core asset matching.
+    pub host: String,
 }
 
 impl State {
@@ -105,10 +107,26 @@ impl State {
             notice: String::new(),
             error: String::new(),
             theme: ThemeMode::from_env(),
+            host: garage_core::host_summary(),
         };
         match garage_core::catalog() {
             Ok(catalog) => {
-                state.selected = catalog.projects.first().map(|p| p.slug.clone());
+                state.selected = catalog
+                    .projects
+                    .iter()
+                    .find(|project| {
+                        project.assets.iter().any(|asset| {
+                            asset.kind.installable() && garage_core::compatible_host(asset)
+                        })
+                    })
+                    .or_else(|| {
+                        catalog
+                            .projects
+                            .iter()
+                            .find(|project| !project.assets.is_empty())
+                    })
+                    .or(catalog.projects.first())
+                    .map(|project| project.slug.clone());
                 state.notice = format!("{} apps in the garage", catalog.projects.len());
             }
             Err(error) => {

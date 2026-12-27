@@ -22,9 +22,21 @@ pub fn arch_name() -> &'static str {
     }
 }
 
+pub fn host_summary() -> String {
+    let os = match os_name() {
+        "macos" => "macOS",
+        "linux" => "Linux",
+        "windows" => "Windows",
+        other => other,
+    };
+    format!("{os} {}", arch_name())
+}
+
 fn os_matches(name: &str) -> bool {
     match os_name() {
-        "macos" => ["darwin", "macos", "apple"].iter().any(|token| name.contains(token)),
+        "macos" => ["darwin", "macos", "apple"]
+            .iter()
+            .any(|token| name.contains(token)),
         "linux" => name.contains("linux") || name.contains("unknown-linux"),
         "windows" => name.contains("windows") || name.contains("win32") || name.ends_with(".exe"),
         _ => false,
@@ -53,7 +65,10 @@ pub fn compatible_host(asset: &Asset) -> bool {
     if matches!(asset.kind, AssetKind::Mobile) {
         return true;
     }
-    if matches!(asset.kind, AssetKind::Browser | AssetKind::Extension | AssetKind::Model | AssetKind::Other) {
+    if matches!(
+        asset.kind,
+        AssetKind::Browser | AssetKind::Extension | AssetKind::Model | AssetKind::Other
+    ) {
         return true;
     }
     os_matches(&name) && arch_matches(&name)
@@ -79,10 +94,19 @@ pub fn host_score(asset: &Asset) -> i32 {
     }
     let name = asset.label.to_lowercase();
     let mut score = extension_preference(asset);
-    if name.contains("aarch64") || name.contains("arm64") || name.contains("x86_64") || name.contains("x64") || name.contains("amd64") {
+    if name.contains("aarch64")
+        || name.contains("arm64")
+        || name.contains("x86_64")
+        || name.contains("x64")
+        || name.contains("amd64")
+    {
         score += 10;
     }
-    if name.contains("darwin") || name.contains("macos") || name.contains("linux") || name.contains("windows") {
+    if name.contains("darwin")
+        || name.contains("macos")
+        || name.contains("linux")
+        || name.contains("windows")
+    {
         score += 10;
     }
     score

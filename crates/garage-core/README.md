@@ -27,7 +27,7 @@ println!("{}", outcome.message());
 | ---- | ------- |
 | `catalog()` / `project(slug)` / `filtered_projects(query, kind)` | Access the embedded catalog (parsed once, `OnceLock`-cached) |
 | `Catalog` / `Project` / `Asset` / `AssetKind` | The data model — assets are typed `cli/server/desktop/mobile/browser/extension/model/other` |
-| `best_host_asset()` / `compatible_host()` | Match assets to the running OS/arch by name tokens (`darwin`, `aarch64`…) |
+| `host_summary()` / `best_host_asset()` / `compatible_host()` | Detect the running OS/arch and match assets by name tokens (`darwin`, `aarch64`…) |
 | `download_asset()` / `download_dir()` | Streaming downloads into `~/.open.garage/downloads` (overridable) |
 | `plan_install()` / `install_project()` / `install_asset()` | Pick the best asset and install: CLI binaries onto PATH, desktop `.app` bundles into `/Applications`, mobile apps onto connected devices |
 | `connected_devices()` / `MobileDevice` / `MobilePlatform` | Detect Android/iOS devices for mobile installs |

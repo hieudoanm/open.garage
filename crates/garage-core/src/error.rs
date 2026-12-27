@@ -9,7 +9,11 @@ pub enum GarageError {
     #[error("no compatible asset: {0}")]
     NoAsset(String),
     #[error("download verification failed for {label}: expected {expected} bytes, got {actual}")]
-    SizeMismatch { label: String, expected: u64, actual: u64 },
+    SizeMismatch {
+        label: String,
+        expected: u64,
+        actual: u64,
+    },
     #[error("unsupported install action: {0}")]
     Unsupported(String),
     #[error("mobile device error: {0}")]

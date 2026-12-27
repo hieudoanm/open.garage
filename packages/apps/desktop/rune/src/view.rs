@@ -29,6 +29,23 @@ fn label(content: impl Into<String>, k: &Kit) -> El {
         .truncate()
 }
 
+fn badge(content: impl Into<String>, color: Color, k: &Kit) -> El {
+    row()
+        .items_center()
+        .shrink()
+        .px(8.0)
+        .py(3.0)
+        .radius(999.0)
+        .fill(theme::with_alpha(color, 0.13))
+        .border(1.0, theme::with_alpha(color, 0.32))
+        .child(
+            text(content.into())
+                .font(k.ty.caption())
+                .color(color)
+                .truncate(),
+        )
+}
+
 // Phosphor PiGarage glyph — same source as assets/branding/svg.
 const LOGO_PATH: &str = "M240,192h-8V98.67a16,16,0,0,0-7.12-13.31l-88-58.67a16,16,0,0,0-17.75,0l-88,58.67A16,16,0,0,0,24,98.67V192H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM40,98.67,128,40l88,58.66V192H192V136a8,8,0,0,0-8-8H72a8,8,0,0,0-8,8v56H40ZM176,144v16H136V144Zm-56,16H80V144h40ZM80,176h40v16H80Zm56,0h40v16H136Z";
 
@@ -54,6 +71,7 @@ fn header(s: &State, k: &Kit) -> El {
         .child(logo(k))
         .child(
             col()
+                .items_start()
                 .gap(2.0)
                 .child(
                     text("Open Garage")
@@ -68,6 +86,7 @@ fn header(s: &State, k: &Kit) -> El {
                 ),
         )
         .child(el().grow(1.0))
+        .child(badge(format!("{} host", s.host), theme::accent(), k))
         .child(
             Button::new(s.theme.label())
                 .variant(ButtonVariant::Outline)
@@ -102,16 +121,45 @@ fn toolbar(s: &State, k: &Kit) -> El {
 
 fn project_row(project: &garage_core::Project, selected: bool, k: &Kit) -> El {
     let slug = project.slug.clone();
-    let caption = format!("{}  ·  {}", project.title, project.section);
-    Button::new(caption)
-        .variant(if selected {
-            ButtonVariant::Outline
-        } else {
-            ButtonVariant::Ghost
-        })
-        .on_press(move |s: &mut State| control::select(s, &slug))
-        .build(k)
+    let mut item = row()
+        .key(format!("project-row-{}", project.slug))
         .w_full()
+        .items_center()
+        .gap(10.0)
+        .px(12.0)
+        .py(9.0)
+        .radius(10.0)
+        .on_press(move |s: &mut State| control::select(s, &slug));
+    if selected {
+        item = item
+            .fill(theme::with_alpha(theme::accent(), 0.12))
+            .border(1.0, theme::with_alpha(theme::accent(), 0.4));
+    } else {
+        item = item.fill(k.c.layer_01).border(1.0, k.c.border_muted);
+    }
+    item.child(
+        col()
+            .items_start()
+            .grow(1.0)
+            .min_w(0.0)
+            .child(
+                text(project.title.clone())
+                    .font(k.ty.small)
+                    .color(k.c.text_base)
+                    .truncate(),
+            )
+            .child(
+                text(project.section.clone())
+                    .font(k.ty.caption())
+                    .color(k.c.text_faint)
+                    .truncate(),
+            ),
+    )
+    .child(
+        text(format!("{}", project.assets.len()))
+            .font(k.ty.caption())
+            .color(k.c.text_faint),
+    )
 }
 
 fn project_list(s: &State, k: &Kit) -> El {
@@ -129,56 +177,117 @@ fn project_list(s: &State, k: &Kit) -> El {
         children.push(project_row(project, selected, k));
     }
     col()
-        .w_full()
-        .gap(6.0)
-        .padding(4.0)
-        .children(children)
-        .scroll(ScrollSpec::default())
+        .key("project-sidebar")
         .w(320.0)
         .h_full()
+        .min_h(0.0)
+        .items_start()
+        .child(
+            col()
+                .key("project-sidebar-scroll")
+                .grow(1.0)
+                .flex_basis(0.0)
+                .min_h(0.0)
+                .w_full()
+                .scroll(ScrollSpec::default())
+                .child(
+                    col()
+                        .key("project-sidebar-rows")
+                        .w_full()
+                        .items_start()
+                        .gap(8.0)
+                        .padding(2.0)
+                        .children(children),
+                ),
+        )
 }
 
-fn asset_rows(s: &State, project: &garage_core::Project, k: &Kit) -> Vec<El> {
-    let mut rows = Vec::new();
-    for asset in &project.assets {
-        let asset_label = asset.label.clone();
-        let installable = asset.kind.installable();
-        let mut line = row()
-            .w_full()
-            .items_center()
-            .gap(8.0)
-            .child(
-                text(control::kind_badge(asset.kind))
-                    .font(k.ty.caption())
-                    .color(k.c.text_faint)
-                    .w(64.0)
-                    .truncate(),
-            )
-            .child(
-                text(format!(
-                    "{} · {}",
-                    asset.label,
-                    control::format_size(asset.size)
-                ))
+fn compatibility_badge(asset: &garage_core::Asset, k: &Kit) -> El {
+    use garage_core::AssetKind;
+
+    match asset.kind {
+        AssetKind::Mobile => badge("device", theme::cyan(), k),
+        AssetKind::Browser | AssetKind::Extension | AssetKind::Model | AssetKind::Other => {
+            badge("universal", theme::cyan(), k)
+        }
+        _ if garage_core::compatible_host(asset) => badge("this host", theme::success(), k),
+        _ => badge("other host", theme::warning(), k),
+    }
+}
+
+fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
+    let asset_label = asset.label.clone();
+    let installable = asset.kind.installable();
+    let compatible = garage_core::compatible_host(asset);
+    let border = if compatible {
+        theme::with_alpha(theme::accent(), 0.34)
+    } else {
+        k.c.border_muted
+    };
+    let mut footer = row()
+        .w_full()
+        .items_center()
+        .gap(8.0)
+        .child(
+            text(control::format_size(asset.size))
+                .font(k.ty.caption())
+                .color(k.c.text_faint),
+        )
+        .child(el().grow(1.0));
+    if installable {
+        footer = footer.child(
+            Button::new("Install")
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Small)
+                .disabled(s.installing || !compatible)
+                .on_press(move |s: &mut State| control::install_asset(s, Some(&asset_label)))
+                .build(k),
+        );
+    } else {
+        footer = footer.child(
+            text("download only")
+                .font(k.ty.caption())
+                .color(k.c.text_faint),
+        );
+    }
+    col()
+        .key(format!("asset-card-{}", asset.label))
+        .w_full()
+        .items_start()
+        .gap(8.0)
+        .padding(12.0)
+        .fill(theme::with_alpha(k.c.bg_deep, 0.46))
+        .border(1.0, border)
+        .radius(12.0)
+        .clip_rounded(12.0)
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .gap(6.0)
+                .child(badge(control::kind_badge(asset.kind), theme::cyan(), k))
+                .child(el().grow(1.0))
+                .child(compatibility_badge(asset, k)),
+        )
+        .child(
+            text(asset.label.clone())
                 .font(k.ty.mono)
                 .color(k.c.text_base)
-                .truncate()
-                .grow(1.0)
-                .flex_basis(0.0),
-            );
-        if installable {
-            line = line.child(
-                Button::new("Install")
-                    .variant(ButtonVariant::Outline)
-                    .control_size(ControlSize::Small)
-                    .disabled(s.installing)
-                    .on_press(move |s: &mut State| control::install_asset(s, Some(&asset_label)))
-                    .build(k),
-            );
-        }
-        rows.push(line);
-    }
-    rows
+                .truncate_middle(),
+        )
+        .child(footer)
+}
+
+fn asset_cards(s: &State, project: &garage_core::Project, k: &Kit) -> El {
+    let cards = project
+        .assets
+        .iter()
+        .map(|asset| asset_card(s, asset, k))
+        .collect::<Vec<_>>();
+    el().w_full()
+        .auto_fit_columns(250.0)
+        .gap(10.0)
+        .children(cards)
 }
 
 fn detail_pane(s: &State, k: &Kit) -> El {
@@ -186,7 +295,7 @@ fn detail_pane(s: &State, k: &Kit) -> El {
         return card(
             vec![
                 label("Details", k),
-                text("Select an app from the list.")
+                text("Select an app from the sidebar.")
                     .font(k.ty.small)
                     .color(k.c.text_faint),
             ],
@@ -210,9 +319,15 @@ fn detail_pane(s: &State, k: &Kit) -> El {
                 .grow(1.0)
                 .flex_basis(0.0),
         ),
-        label("Assets", k),
+        row()
+            .w_full()
+            .items_center()
+            .gap(8.0)
+            .child(label(format!("Assets · {}", project.assets.len()), k))
+            .child(el().grow(1.0))
+            .child(badge(s.host.clone(), theme::accent(), k)),
     ];
-    children.extend(asset_rows(s, project, k));
+    children.push(asset_cards(s, project, k));
 
     if control::installable(project) {
         children.push(
@@ -229,9 +344,12 @@ fn detail_pane(s: &State, k: &Kit) -> El {
         );
     } else {
         children.push(
-            text("No installable assets for this host — use the project page instead.")
-                .font(k.ty.caption())
-                .color(k.c.text_faint),
+            text(format!(
+                "No installable assets detected for {} — use the project page instead.",
+                s.host
+            ))
+            .font(k.ty.caption())
+            .color(k.c.text_faint),
         );
     }
 
@@ -257,6 +375,7 @@ pub fn view(s: &State, k: &Kit) -> El {
     col()
         .w_full()
         .h_full()
+        .min_h(0.0)
         .gap(14.0)
         .padding(18.0)
         .fill(k.c.page)
@@ -265,19 +384,21 @@ pub fn view(s: &State, k: &Kit) -> El {
         .child(
             row()
                 .w_full()
-                .h_full()
+                .grow(1.0)
+                .min_h(0.0)
                 .gap(14.0)
                 .child(project_list(s, k))
                 .child(
                     col()
-                        .w_full()
-                        .h_full()
-                        .child(detail_pane(s, k))
+                        .key("project-detail-scroll")
                         .grow(1.0)
-                        .flex_basis(0.0),
-                )
-                .grow(1.0)
-                .flex_basis(0.0),
+                        .flex_basis(0.0)
+                        .min_w(0.0)
+                        .h_full()
+                        .min_h(0.0)
+                        .scroll(ScrollSpec::default())
+                        .child(detail_pane(s, k)),
+                ),
         )
 }
 
