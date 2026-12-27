@@ -127,7 +127,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 codesign --force --sign - "$APP"
 
-DMG="$DIST/garage-$TARGET_TRIPLE.dmg"
+DMG="$DIST/open-garage-$TARGET_TRIPLE.dmg"
 STAGING="$DIST/dmg-staging-$TARGET_TRIPLE"
 rm -rf "$DMG" "$DMG.sha256" "$STAGING"
 mkdir -p "$STAGING"
