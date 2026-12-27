@@ -1,0 +1,10 @@
+# Rust build output
+/target/
+
+# Packaged artifacts (produced by scripts/package-app.sh)
+*.app
+*.dmg
+*.icns.bak
+
+# Backup files
+Cargo.lock.bak

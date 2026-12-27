@@ -1,0 +1,24 @@
+[package]
+name = "garage-rune"
+version = "0.0.1"
+edition = "2024"
+description = "Open Garage — native desktop storefront for the fleet, built with Rune"
+license = "MIT"
+
+[[bin]]
+name = "garage-desktop"
+path = "src/main.rs"
+
+[lib]
+name = "garage_rune"
+path = "src/lib.rs"
+
+# Standalone crate: excluded from the root Cargo workspace (Rune is pinned by
+# git revision and the app carries its own Cargo.lock).
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
+garage-core = { path = "../../../../crates/garage-core" }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
