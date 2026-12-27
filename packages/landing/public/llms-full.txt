@@ -1,0 +1,46 @@
+# open.garage — full documentation for AI assistants
+
+## What it is
+
+open.garage is the app store for hieudoanm's projects. It is a static
+storefront — not a package manager, not a commercial store — cataloging every
+fleet application with real descriptions, branding, install commands and
+download links.
+
+## Sections
+
+### Home (/)
+
+Hero with a preview of the catalog grid, eight feature cards, an install
+terminal showing canonical one-line installs, and a five-question FAQ with
+structured data.
+
+### Downloads (/downloads/)
+
+The catalog proper, grouped in two sections:
+
+- **Desktop** — native desktop applications: open.drop (LAN file transfer),
+  open.system (macOS system information), open.csv, open.md, open.colors,
+  open.pokers
+- **Command line** — CLI tools: open.voice (language identification and
+  dictation), open.vectors (image-to-SVG tracing), open.cv, open.api,
+  open.swiss.manager, omni
+
+Every cell carries the app's install one-liner plus links to its releases
+page and source repository.
+
+## Install contract
+
+Every installable fleet project ships `scripts/install.sh` — plain bash that
+detects the platform, downloads the matching release artifact or builds from
+source:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hieudoanm/<repo>/master/scripts/install.sh | bash
+```
+
+## Guarantees
+
+- Static site: no analytics, telemetry, accounts or runtime network calls
+- Everything MIT-licensed; sources one click away from every app
+- Catalog generated from the fleet's own repository metadata

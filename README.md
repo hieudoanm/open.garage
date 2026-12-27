@@ -1,52 +1,43 @@
-<p align="center">
-  <img src="assets/branding/png/og.png" alt="open.garage" width="600" />
-</p>
+# Open Garage
 
-<h1 align="center">open.garage</h1>
+Open Garage is a personal app store for Hieu Doan's public projects. It carries
+the project, repository and release-asset catalog migrated from
+`hieudoanm.github.io`, and exposes the same catalog through:
 
-<p align="center">
-  The app store for hieudoanm's projects — browse every <code>open.*</code> and
-  <code>companion.*</code> app, read what it does, and install it in one copy-paste.
-</p>
+- `garage` — command-line downloader/installer
+- `garage tui` — interactive terminal UI
+- `Open Garage` — native Rune desktop app in `packages/apps/desktop/rune`
 
-<p align="center">
-  <a href="https://hieudoanm.github.io/open.garage/">Storefront</a> ·
-  <a href="docs/README.md">Docs</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
-
-## What it is
-
-A static catalog of every project in the fleet: CLI tools, desktop apps,
-browser extensions and web apps. Each app page carries its description,
-screenshots, install command and download links — the metadata is synced from
-the source repositories by `scripts/sync-catalog.mjs`, so the store never
-drifts from what actually ships.
-
-## Structure
-
-```text
-open.garage/
-├── packages/
-│   └── landing/        # Next.js 16 static-export storefront → GitHub Pages
-├── assets/             # canonical branding SVGs + generated PNGs
-├── docs/               # numbered product/engineering specification
-└── scripts/            # catalog sync + install helpers
-```
+CLI and server binaries are installed into `~/.local/bin` (or `$GARAGE_BIN_DIR`).
+Desktop apps are installed into `/Applications` when writable, otherwise
+`~/Applications`. Android packages install through `adb` only when a device is
+connected; iOS packages use `xcrun devicectl` when a device is available.
+Browser/editor extensions, packages and other artifacts are downloaded without
+being executed.
 
 ## Commands
 
 ```bash
-pnpm install
-pnpm dev              # storefront on :3000
-pnpm build            # static export → packages/landing/out/
-pnpm typecheck
-pnpm lint
-pnpm test
-make catalog          # refresh the app catalog from the fleet
-make assets           # regenerate + sync branding into public/
+cargo build --workspace
+cargo test --workspace
+cargo run -p garage-cli -- list
+cargo run -p garage-cli -- assets open.md
+cargo run -p garage-cli -- download open.md --kind cli
+cargo run -p garage-cli -- install open.md --kind cli
+cargo run -p garage-cli -- devices
+cargo run -p garage-cli -- doctor
+cargo run -p garage-cli -- tui
 ```
 
-## License
+The Rune desktop crate is intentionally standalone because Rune is pinned by
+git revision:
 
-MIT — see [LICENSE](LICENSE).
+```bash
+cd packages/apps/desktop/rune
+cargo test
+cargo run
+./scripts/package-app.sh
+```
+
+Catalog data lives in `crates/garage-core/data/catalog.json` and is embedded in
+the binaries at compile time.

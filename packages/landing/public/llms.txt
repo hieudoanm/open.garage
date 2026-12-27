@@ -1,0 +1,17 @@
+# open.garage
+
+> open.garage is the app store for hieudoanm's projects — a static storefront cataloging every open.* tool, companion.* browser extension and library with one-line install commands and direct release downloads.
+
+## Key facts
+
+- **What**: static catalog of the fleet — CLI tools, desktop apps, browser extensions, web apps
+- **Cost**: free, MIT-licensed open source; no accounts, payments or reviews
+- **Install**: every app has a plain-bash install script — `curl -fsSL https://raw.githubusercontent.com/hieudoanm/<repo>/master/scripts/install.sh | bash`
+- **Privacy**: fully static site — no analytics, telemetry or runtime network calls
+- **Source**: https://github.com/hieudoanm/open.garage
+
+## Links
+
+- [Home](https://hieudoanm.github.io/open.garage/)
+- [Downloads](https://hieudoanm.github.io/open.garage/downloads/)
+- [Full documentation](https://hieudoanm.github.io/open.garage/llms-full.txt)

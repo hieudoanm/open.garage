@@ -1,0 +1,10 @@
+/* TEAM */
+Author: Hieu Doan
+Site: https://hieudoanm.github.io
+GitHub: https://github.com/hieudoanm
+
+/* SITE */
+Name: open.garage
+Purpose: the app store for hieudoanm's projects — fleet catalog with one-line installs
+Stack: Next.js static export, TypeScript, Tailwind CSS, DaisyUI
+License: MIT
