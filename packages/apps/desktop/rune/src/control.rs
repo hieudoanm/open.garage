@@ -1,11 +1,89 @@
 use std::thread;
 
 use garage_core::{
-    AssetKind, Project, compatible_host, filtered_projects, install_project,
+    Asset, AssetKind, Project, compatible_host, filtered_projects, install_project,
     project as catalog_project,
 };
 
 use crate::state::State;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AssetGroup {
+    Desktop,
+    Mobile,
+    Cli,
+    EditorExtensions,
+    BrowserExtensions,
+    Other,
+}
+
+impl AssetGroup {
+    pub const ORDER: [Self; 6] = [
+        Self::Desktop,
+        Self::Mobile,
+        Self::Cli,
+        Self::EditorExtensions,
+        Self::BrowserExtensions,
+        Self::Other,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Desktop => "Desktop",
+            Self::Mobile => "Mobile",
+            Self::Cli => "CLI",
+            Self::EditorExtensions => "Editor Extensions",
+            Self::BrowserExtensions => "Browser Extensions",
+            Self::Other => "Other Assets",
+        }
+    }
+}
+
+fn is_editor_extension(label: &str) -> bool {
+    [
+        "vscode",
+        "jetbrains",
+        "zed",
+        "cursor",
+        "neovim",
+        "vim",
+        "emacs",
+        "sublime",
+    ]
+    .iter()
+    .any(|needle| label.contains(needle))
+}
+
+fn is_browser_package(label: &str) -> bool {
+    ["safari", "chromium", "chrome", "firefox"]
+        .iter()
+        .any(|needle| label.contains(needle))
+        || label.ends_with(".crx")
+        || label.ends_with(".xpi")
+}
+
+pub fn asset_group(asset: &Asset) -> AssetGroup {
+    let label = asset.label.to_ascii_lowercase();
+    match asset.kind {
+        AssetKind::Desktop => AssetGroup::Desktop,
+        AssetKind::Mobile => AssetGroup::Mobile,
+        AssetKind::Cli | AssetKind::Server => AssetGroup::Cli,
+        AssetKind::Extension if is_editor_extension(&label) => AssetGroup::EditorExtensions,
+        AssetKind::Browser | AssetKind::Extension => AssetGroup::BrowserExtensions,
+        AssetKind::Model | AssetKind::Other if is_browser_package(&label) => {
+            AssetGroup::BrowserExtensions
+        }
+        AssetKind::Model | AssetKind::Other => AssetGroup::Other,
+    }
+}
+
+pub fn assets_in_group(project: &Project, group: AssetGroup) -> Vec<&Asset> {
+    project
+        .assets
+        .iter()
+        .filter(|asset| asset_group(asset) == group)
+        .collect()
+}
 
 /// Projects matching the current query and kind filter.
 pub fn visible_projects(s: &State) -> Vec<&'static Project> {

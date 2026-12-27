@@ -278,9 +278,8 @@ fn asset_card(s: &State, asset: &garage_core::Asset, k: &Kit) -> El {
         .child(footer)
 }
 
-fn asset_cards(s: &State, project: &garage_core::Project, k: &Kit) -> El {
-    let cards = project
-        .assets
+fn asset_cards(s: &State, assets: &[&garage_core::Asset], k: &Kit) -> El {
+    let cards = assets
         .iter()
         .map(|asset| asset_card(s, asset, k))
         .collect::<Vec<_>>();
@@ -290,21 +289,28 @@ fn asset_cards(s: &State, project: &garage_core::Project, k: &Kit) -> El {
         .children(cards)
 }
 
-fn detail_pane(s: &State, k: &Kit) -> El {
-    let Some(project) = s.selected_project() else {
-        return card(
-            vec![
-                label("Details", k),
-                text("Select an app from the sidebar.")
-                    .font(k.ty.small)
-                    .color(k.c.text_faint),
-            ],
-            k,
-        );
-    };
+fn asset_section_card(
+    s: &State,
+    project: &garage_core::Project,
+    group: control::AssetGroup,
+    k: &Kit,
+) -> Option<El> {
+    let assets = control::assets_in_group(project, group);
+    if assets.is_empty() {
+        return None;
+    }
+    Some(card(
+        vec![
+            label(format!("{} · {}", group.title(), assets.len()), k),
+            asset_cards(s, &assets, k),
+        ],
+        k,
+    ))
+}
 
+fn info_card(s: &State, project: &garage_core::Project, k: &Kit) -> El {
     let mut children = vec![
-        label("Details", k),
+        label("Info", k),
         text(project.title.clone())
             .font(heading(19.0, 620.0))
             .color(k.c.text_base),
@@ -323,11 +329,10 @@ fn detail_pane(s: &State, k: &Kit) -> El {
             .w_full()
             .items_center()
             .gap(8.0)
-            .child(label(format!("Assets · {}", project.assets.len()), k))
+            .child(badge(project.section.clone(), theme::cyan(), k))
             .child(el().grow(1.0))
             .child(badge(s.host.clone(), theme::accent(), k)),
     ];
-    children.push(asset_cards(s, project, k));
 
     if control::installable(project) {
         children.push(
@@ -371,13 +376,42 @@ fn detail_pane(s: &State, k: &Kit) -> El {
     card(children, k)
 }
 
+fn detail_pane(s: &State, k: &Kit) -> El {
+    let Some(project) = s.selected_project() else {
+        return card(
+            vec![
+                label("Details", k),
+                text("Select an app from the sidebar.")
+                    .font(k.ty.small)
+                    .color(k.c.text_faint),
+            ],
+            k,
+        );
+    };
+
+    let mut cards = vec![info_card(s, project, k)];
+    for group in control::AssetGroup::ORDER {
+        if let Some(section) = asset_section_card(s, project, group, k) {
+            cards.push(section);
+        }
+    }
+    col()
+        .key("project-detail-cards")
+        .w_full()
+        .items_start()
+        .gap(14.0)
+        .children(cards)
+}
+
 pub fn view(s: &State, k: &Kit) -> El {
     col()
         .w_full()
         .h_full()
         .min_h(0.0)
         .gap(14.0)
-        .padding(18.0)
+        .px(18.0)
+        .pt(36.0)
+        .pb(18.0)
         .fill(k.c.page)
         .child(header(s, k))
         .child(toolbar(s, k))

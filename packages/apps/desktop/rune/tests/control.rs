@@ -1,6 +1,6 @@
 use garage_rune::control::{
-    cycle_kind, format_size, keep_selection_visible, select, select_next, select_previous,
-    visible_projects,
+    AssetGroup, asset_group, assets_in_group, cycle_kind, format_size, keep_selection_visible,
+    select, select_next, select_previous, visible_projects,
 };
 use garage_rune::state::{KindFilter, State};
 
@@ -136,4 +136,86 @@ fn installable_requires_host_compatibility() {
         }],
     };
     assert!(!garage_rune::control::installable(&project));
+}
+
+fn grouped_asset(label: &str, kind: garage_core::AssetKind) -> garage_core::Asset {
+    garage_core::Asset {
+        app: "test".into(),
+        platform: kind.label().into(),
+        label: label.into(),
+        size: 1,
+        url: "https://example.com/asset".into(),
+        kind,
+    }
+}
+
+#[test]
+fn asset_groups_cover_every_requested_section_without_losing_assets() {
+    let assets = vec![
+        grouped_asset("app-macos.dmg", garage_core::AssetKind::Desktop),
+        grouped_asset("app-android.apk", garage_core::AssetKind::Mobile),
+        grouped_asset("cli-app-linux", garage_core::AssetKind::Cli),
+        grouped_asset("server-app-linux", garage_core::AssetKind::Server),
+        grouped_asset(
+            "extension-vscode-app.vsix",
+            garage_core::AssetKind::Extension,
+        ),
+        grouped_asset(
+            "extension-zed-app.tar.gz",
+            garage_core::AssetKind::Extension,
+        ),
+        grouped_asset("app-v3.crx", garage_core::AssetKind::Browser),
+        grouped_asset(
+            "extension-browser-app-v3.xpi",
+            garage_core::AssetKind::Extension,
+        ),
+        grouped_asset("app-safari.zip", garage_core::AssetKind::Other),
+        grouped_asset("app-chromium.zip", garage_core::AssetKind::Other),
+        grouped_asset("app-sdk.tar.gz", garage_core::AssetKind::Other),
+    ];
+    let project = garage_core::Project {
+        slug: "test".into(),
+        title: "Test".into(),
+        description: String::new(),
+        url: String::new(),
+        repo: String::new(),
+        section: String::new(),
+        assets,
+    };
+
+    assert_eq!(asset_group(&project.assets[0]), AssetGroup::Desktop);
+    assert_eq!(asset_group(&project.assets[1]), AssetGroup::Mobile);
+    assert_eq!(asset_group(&project.assets[2]), AssetGroup::Cli);
+    assert_eq!(asset_group(&project.assets[3]), AssetGroup::Cli);
+    assert_eq!(
+        asset_group(&project.assets[4]),
+        AssetGroup::EditorExtensions
+    );
+    assert_eq!(
+        asset_group(&project.assets[5]),
+        AssetGroup::EditorExtensions
+    );
+    assert_eq!(
+        asset_group(&project.assets[6]),
+        AssetGroup::BrowserExtensions
+    );
+    assert_eq!(
+        asset_group(&project.assets[7]),
+        AssetGroup::BrowserExtensions
+    );
+    assert_eq!(
+        asset_group(&project.assets[8]),
+        AssetGroup::BrowserExtensions
+    );
+    assert_eq!(
+        asset_group(&project.assets[9]),
+        AssetGroup::BrowserExtensions
+    );
+    assert_eq!(asset_group(&project.assets[10]), AssetGroup::Other);
+
+    let grouped = AssetGroup::ORDER
+        .iter()
+        .map(|group| assets_in_group(&project, *group).len())
+        .sum::<usize>();
+    assert_eq!(grouped, project.assets.len());
 }
