@@ -450,6 +450,13 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
     } else {
         "AppImage"
     };
+    // Asset names must match the host arch or compatible_host filters them
+    // out — hardcoding aarch64 only ever passed on ARM runners.
+    let arch = if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        "x86_64"
+    };
     let project = garage_core::Project {
         slug: "test".into(),
         title: "Test".into(),
@@ -459,11 +466,11 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
         section: String::new(),
         assets: vec![
             grouped_asset(
-                &format!("cli-app-aarch64-{os}"),
+                &format!("cli-app-{arch}-{os}"),
                 garage_core::AssetKind::Cli,
             ),
             grouped_asset(
-                &format!("desktop-app-aarch64-{os}.{suffix}"),
+                &format!("desktop-app-{arch}-{os}.{suffix}"),
                 garage_core::AssetKind::Desktop,
             ),
         ],
