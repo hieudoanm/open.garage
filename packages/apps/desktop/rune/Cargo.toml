@@ -16,8 +16,8 @@ path = "src/lib.rs"
 # Standalone crate: excluded from the root Cargo workspace (Rune is pinned by
 # git revision and the app carries its own Cargo.lock).
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "663de11bb023851f67ac98073b93a69260fbbb44" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "663de11bb023851f67ac98073b93a69260fbbb44", default-features = false }
+rune = { git = "https://github.com/anomalyco/rune", rev = "77ea54f3887f632b5294554c99e768e09ef33dd6" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "77ea54f3887f632b5294554c99e768e09ef33dd6", default-features = false }
 garage-core = { path = "../../../../crates/garage-core" }
 
 [dev-dependencies]
