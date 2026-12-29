@@ -1,8 +1,8 @@
 # 00 — Overview
 
-**open.garage** is the app store for hieudoanm's projects — a single static
-storefront where every `open.*` tool, `companion.*` browser extension and
-`opm.*` package is browsable, explained and installable.
+**open.garage** is the app store for hieudoanm's projects — a catalog, CLI,
+terminal UI, native desktop storefront and static site where every public
+project is browsable, explained and installable.
 
 ## Problem
 
@@ -15,17 +15,18 @@ and how to install it — requires hunting across repositories.
 One catalog, generated from the source repositories themselves:
 
 - **Browse** every app with its real description, branding and screenshots
-- **Install** with a copy-paste command (`curl | bash` per project) or direct
-  download links to release artifacts
+- **Install** compatible CLI, desktop and mobile artifacts directly with the
+  `garage` clients, or download any release artifact without executing it
 - **Trust** that the metadata is fresh, because `scripts/sync-catalog.mjs`
   regenerates it from the repos rather than hand-maintained copy
 
 ## Non-goals
 
-- Not a package manager — installation is delegated to each project's own
-  install script or release artifacts
+- Not a general package manager — the installer covers this fleet's published
+  artifacts, not arbitrary third-party packages or dependency resolution
 - Not a commercial store — no accounts, payments, ratings or reviews
-- Not a runtime — the storefront is a fully static site with no server
+- Not a software runtime — installed applications remain ordinary local
+  binaries, desktop apps and mobile packages
 
 ## Users
 

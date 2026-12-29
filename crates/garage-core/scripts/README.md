@@ -1,13 +1,10 @@
-# scripts
+# garage-core scripts
 
-Repository maintenance and installation scripts for open.garage.
+The catalog generator lives at the repository root as `scripts/sync-catalog.mjs`
+so it can write both the embedded Rust catalog and the landing-site copy. This
+directory keeps only a compatibility entry point; run the canonical command from
+the repository root instead:
 
-| Script | Purpose |
-| --- | --- |
-| `install.sh` | Install Open Garage from the latest GitHub release — macOS `.app` by default, `--binary` for the native storefront, `--cli` to build the CLI from source. |
-| `install-local.sh` | Build and install from this checkout — `--app`, `--binary` or `--cli`. |
-| `release.sh` | Dispatch the `ci-release.yaml` workflow for a tag (default `latest`). |
-| `sync-catalog.mjs` | Regenerate `packages/landing/src/data/catalog.json` from the fleet's GitHub metadata. Run via `make catalog`. Set `GITHUB_TOKEN` to raise the API rate limit. |
-
-The catalog is generated data — edit the sync script or the source
-repositories, never the output file.
+```bash
+make catalog
+```

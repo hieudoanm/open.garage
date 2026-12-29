@@ -75,7 +75,7 @@ const sections: DownloadSection[] = sectionMeta
 const Downloads: FC = () => (
   <DownloadsTemplate
     title="Download the fleet"
-    tagline="Every project, repository and release asset migrated into open.garage — install locally with the garage CLI, or download artifacts directly."
+    tagline="Every current project, repository and release artifact in open.garage — install locally with the garage CLI, or download artifacts directly."
     sections={sections}
     panels={[
       {

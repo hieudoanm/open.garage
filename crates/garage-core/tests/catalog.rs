@@ -4,7 +4,7 @@ use garage_core::{
 };
 
 #[test]
-fn embedded_catalog_contains_migrated_projects_repos_and_assets() {
+fn embedded_catalog_contains_current_projects_repos_and_assets() {
     let catalog = catalog().expect("catalog parses");
     assert!(catalog.projects.len() >= 50);
     assert!(
@@ -25,9 +25,9 @@ fn embedded_catalog_contains_migrated_projects_repos_and_assets() {
 
 #[test]
 fn cli_asset_selection_prefers_the_host_binary() {
-    let project = project("open.md").expect("open.md exists");
+    let project = project("open.colors").expect("open.colors exists");
     let plan = plan_install(project, Some(AssetKind::Cli), None).expect("cli plan");
-    assert!(plan.asset.label.starts_with("cli-open-md-"));
+    assert!(plan.asset.label.starts_with("cli-open-colors-"));
     if cfg!(target_os = "macos") {
         assert!(plan.asset.label.contains("darwin") || plan.asset.label.contains("apple"));
     }

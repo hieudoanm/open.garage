@@ -465,10 +465,7 @@ fn best_installable_asset_follows_desktop_cli_server_priority() {
         repo: String::new(),
         section: String::new(),
         assets: vec![
-            grouped_asset(
-                &format!("cli-app-{arch}-{os}"),
-                garage_core::AssetKind::Cli,
-            ),
+            grouped_asset(&format!("cli-app-{arch}-{os}"), garage_core::AssetKind::Cli),
             grouped_asset(
                 &format!("desktop-app-{arch}-{os}.{suffix}"),
                 garage_core::AssetKind::Desktop,

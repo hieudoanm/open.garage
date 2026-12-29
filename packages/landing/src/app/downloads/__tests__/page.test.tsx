@@ -12,7 +12,7 @@ describe('downloads page', () => {
 
   it('renders the fleet tagline', () => {
     expect(html).toContain('Download the fleet');
-    expect(html).toContain('migrated into open.garage');
+    expect(html).toContain('current project, repository and release artifact');
   });
 
   it('renders real catalog sections and apps', () => {
@@ -26,7 +26,7 @@ describe('downloads page', () => {
     }
     for (const app of [
       'mars',
-      'open.md',
+      'open.colors',
       'open.deck',
       'companion.youtube.com',
     ]) {
@@ -34,11 +34,11 @@ describe('downloads page', () => {
     }
   });
 
-  it('links to migrated repositories and direct release assets', () => {
+  it('links to current repositories and direct release assets', () => {
     expect(html).toContain('https://github.com/hieudoanm/mars');
-    expect(html).toContain('https://github.com/hieudoanm/open.md/releases');
+    expect(html).toContain('https://github.com/hieudoanm/open.colors/releases');
     expect(html).toContain(
-      'releases/latest/download/cli-open-md-aarch64-apple-darwin'
+      'releases/latest/download/cli-open-colors-aarch64-apple-darwin'
     );
   });
 
