@@ -6,7 +6,7 @@ the project, repository and release-asset catalog migrated from
 
 - `garage` — command-line downloader/installer
 - `garage tui` — interactive terminal UI
-- `Open Garage` — native Rune desktop app in `packages/apps/desktop/rune`
+- `Open Garage` — native Rune desktop app in `packages/apps/cross/rune`
 
 CLI and server binaries are installed into `~/.local/bin` (or `$GARAGE_BIN_DIR`).
 Desktop apps are installed into `/Applications` when writable, otherwise
@@ -40,7 +40,7 @@ The Rune desktop crate is intentionally standalone because Rune is pinned by
 git revision:
 
 ```bash
-cd packages/apps/desktop/rune
+cd packages/apps/cross/rune
 cargo test
 cargo run
 ./scripts/package-app.sh

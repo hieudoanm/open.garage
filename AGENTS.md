@@ -10,7 +10,7 @@ cargo build --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
-cd packages/apps/desktop/rune && cargo test
+cd packages/apps/cross/rune && cargo test
 ```
 
 ## Conventions

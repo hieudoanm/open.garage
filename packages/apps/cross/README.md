@@ -1,4 +1,4 @@
-# packages/apps/desktop — Open Garage desktop clients
+# packages/apps/cross — Open Garage desktop clients
 
 Native desktop storefronts for the fleet. Every client presents the embedded
 catalog from [`crates/garage-core`](../../../crates/garage-core/), lets you
@@ -22,7 +22,7 @@ dependency.
 
 `scripts/package-app.sh` inside each client builds the release binary,
 assembles `OpenGarage.app`, ad-hoc signs it and writes a per-architecture
-DMG plus sha256 under `target/dist/`. `ci-desktop-rune.yaml` runs it for
+DMG plus sha256 under `target/dist/`. `ci-cross-rune.yaml` runs it for
 both Apple targets and uploads `open-garage-<target-triple>` artifacts,
 which `ci-release.yaml` collects into the GitHub release the landing site's
 `/downloads` page links to.

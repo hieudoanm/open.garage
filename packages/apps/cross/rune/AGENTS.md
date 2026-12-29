@@ -1,4 +1,4 @@
-# AGENTS.md — packages/apps/desktop/rune
+# AGENTS.md — packages/apps/cross/rune
 
 Native desktop storefront (`garage-desktop`) for the open.garage fleet catalog,
 built with Rune + rune-kit. Thin controller over `crates/garage-core`.

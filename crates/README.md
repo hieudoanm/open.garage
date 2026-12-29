@@ -10,7 +10,7 @@ crates/
 └── garage-cli/    # `garage` binary: list/assets/download/install/devices/doctor + TUI
         │
         ▼
-packages/apps/desktop/rune   # native storefront — consumes garage-core by path
+packages/apps/cross/rune   # native storefront — consumes garage-core by path
                              # (standalone crate, own lockfile, not a member)
 ```
 

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/garage-core", "crates/garage-cli"]
-exclude = ["packages/apps/desktop/rune"]
+exclude = ["packages/apps/cross/rune"]
 
 [workspace.package]
 version = "0.0.1"
