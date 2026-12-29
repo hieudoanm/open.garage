@@ -1,3 +1,5 @@
+mod figlet;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -365,6 +367,7 @@ fn run(cli: Cli) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    eprintln!("{}", figlet::self_banner());
     match run(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
