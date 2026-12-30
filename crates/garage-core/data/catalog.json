@@ -2749,64 +2749,6 @@
       "assets": []
     },
     {
-      "slug": "omni",
-      "title": "Omni",
-      "description": "Personal toolbox across 7 platforms — Android, iOS, macOS, CLI, browser/VS Code extensions, and web — one monorepo",
-      "url": "https://hieudoanm.github.io/omni/",
-      "repo": "https://github.com/hieudoanm/omni",
-      "section": "Utilities",
-      "assets": [
-        {
-          "app": "omni",
-          "platform": "macOS",
-          "label": "omni-darwin-amd64",
-          "size": 6747752,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-darwin-amd64",
-          "kind": "cli"
-        },
-        {
-          "app": "omni",
-          "platform": "macOS",
-          "label": "omni-darwin-arm64",
-          "size": 6432720,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-darwin-arm64",
-          "kind": "cli"
-        },
-        {
-          "app": "omni",
-          "platform": "Linux",
-          "label": "omni-linux-amd64",
-          "size": 7093032,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-linux-amd64",
-          "kind": "cli"
-        },
-        {
-          "app": "omni",
-          "platform": "Linux",
-          "label": "omni-linux-arm64",
-          "size": 6893912,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-linux-arm64",
-          "kind": "cli"
-        },
-        {
-          "app": "omni",
-          "platform": "Windows",
-          "label": "omni-windows-amd64.exe",
-          "size": 6024192,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-windows-amd64.exe",
-          "kind": "cli"
-        },
-        {
-          "app": "omni",
-          "platform": "Windows",
-          "label": "omni-windows-arm64.exe",
-          "size": 6469632,
-          "url": "https://github.com/hieudoanm/omni/releases/latest/download/omni-windows-arm64.exe",
-          "kind": "cli"
-        }
-      ]
-    },
-    {
       "slug": "open.cv",
       "title": "OpenCV",
       "description": "OpenCV CLI + browser editor: render YAML/JSON resumes to Markdown, HTML, and PDF — Rust, with MCP support.",
@@ -3121,6 +3063,118 @@
           "kind": "desktop"
         }
       ]
+    },
+    {
+      "slug": "awesome-pokedex",
+      "title": "Awesome Pokédex",
+      "description": "Machine-readable Pokédex built from PokéAPI, with docslite and JSONL data exports plus a static searchable site.",
+      "url": "https://hieudoanm.github.io/awesome-pokedex/",
+      "repo": "https://github.com/hieudoanm/awesome-pokedex",
+      "section": "Games",
+      "assets": []
+    },
+    {
+      "slug": "awesome-techstack",
+      "title": "Awesome Techstack",
+      "description": "A structured, machine-readable directory of the technology stack landscape.",
+      "url": "https://hieudoanm.github.io/awesome-techstack/",
+      "repo": "https://github.com/hieudoanm/awesome-techstack",
+      "section": "Developer Tools",
+      "assets": []
+    },
+    {
+      "slug": "companion.nyt.games",
+      "title": "NYT Games Companion",
+      "description": "Browser extension companion for the NYT daily games — Wordle, Connections and Strands puzzle panel, landing site, and word-list data pipeline",
+      "url": "https://hieudoanm.github.io/companion.nyt.games/",
+      "repo": "https://github.com/hieudoanm/companion.nyt.games",
+      "section": "Companion",
+      "assets": []
+    },
+    {
+      "slug": "open.accounting",
+      "title": "Open Accounting",
+      "description": "Clean-room, local-first accounting software for modern Vietnamese finance teams.",
+      "url": "https://hieudoanm.github.io/open.accounting/",
+      "repo": "https://github.com/hieudoanm/open.accounting",
+      "section": "Office",
+      "assets": []
+    },
+    {
+      "slug": "open.harness",
+      "title": "Open Harness",
+      "description": "Building the best open-source harness for AI — Rust core, CLI, MCP tools, and browser mini-apps",
+      "url": "https://hieudoanm.github.io/open.harness/",
+      "repo": "https://github.com/hieudoanm/open.harness",
+      "section": "Developer Tools",
+      "assets": [
+        {
+          "app": "open.harness",
+          "platform": "macOS",
+          "label": "harness-darwin-amd64",
+          "size": 6739944,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-darwin-amd64",
+          "kind": "other"
+        },
+        {
+          "app": "open.harness",
+          "platform": "macOS",
+          "label": "harness-darwin-arm64",
+          "size": 6416608,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-darwin-arm64",
+          "kind": "other"
+        },
+        {
+          "app": "open.harness",
+          "platform": "Linux",
+          "label": "harness-linux-amd64",
+          "size": 7124320,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-linux-amd64",
+          "kind": "other"
+        },
+        {
+          "app": "open.harness",
+          "platform": "Linux",
+          "label": "harness-linux-arm64",
+          "size": 6893896,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-linux-arm64",
+          "kind": "other"
+        },
+        {
+          "app": "open.harness",
+          "platform": "Windows",
+          "label": "harness-windows-amd64.exe",
+          "size": 6020608,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-windows-amd64.exe",
+          "kind": "desktop"
+        },
+        {
+          "app": "open.harness",
+          "platform": "Windows",
+          "label": "harness-windows-arm64.exe",
+          "size": 6469120,
+          "url": "https://github.com/hieudoanm/open.harness/releases/latest/download/harness-windows-arm64.exe",
+          "kind": "desktop"
+        }
+      ]
+    },
+    {
+      "slug": "open.pos",
+      "title": "Open POS",
+      "description": "Clean-room, local-first restaurant point-of-sale for F&B teams — register, tables, kitchen display, inventory, customers, reservations and reports",
+      "url": "https://hieudoanm.github.io/open.pos/",
+      "repo": "https://github.com/hieudoanm/open.pos",
+      "section": "Office",
+      "assets": []
+    },
+    {
+      "slug": "open.prompter",
+      "title": "Open Prompter",
+      "description": "A native cross-platform teleprompter built with Rune — drift-free wall-clock scrolling, mirror modes for beam-splitter rigs, keyboard-first control. One small binary for macOS, Linux and Windows",
+      "url": "https://hieudoanm.github.io/open.prompter/",
+      "repo": "https://github.com/hieudoanm/open.prompter",
+      "section": "Utilities",
+      "assets": []
     }
   ]
 }
