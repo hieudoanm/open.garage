@@ -1,20 +1,16 @@
-# Release process
+# Open Garage — latest build
 
-open.garage is a static storefront — there are no binaries to release.
-"Shipping" means deploying the landing export to GitHub Pages.
+The rolling [`latest`](https://github.com/hieudoanm/open.garage/releases/tag/latest)
+release carries the native **Open Garage desktop app** artifacts built by
+`ci-cross-rune.yaml`, each with a SHA-256 checksum sidecar.
 
-## Continuous deployment
-
-Every push to `master` that touches the landing package runs
-`ci-landing.yaml`: typecheck → lint → coverage → build → deploy to Pages.
-
-## Catalog updates
-
-When fleet projects are added, renamed or re-described:
+The fastest way in is the CLI installer — it downloads the correct binary for
+your platform and installs it to `~/.local/bin`:
 
 ```bash
-make catalog   # regenerates packages/landing/src/data/catalog.json
+curl -fsSL https://raw.githubusercontent.com/hieudoanm/open.garage/master/scripts/install.sh | bash
 ```
 
-Commit the regenerated catalog with a conventional commit
-(`chore(catalog): sync fleet metadata`) — the deploy follows automatically.
+The web storefront at
+[hieudoanm.github.io/open.garage](https://hieudoanm.github.io/open.garage/)
+always reflects `master` — it deploys continuously, no release needed.

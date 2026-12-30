@@ -31,3 +31,7 @@ pnpm build
   `make catalog` — never hand-edit it.
 - After changing branding SVGs, run `make assets` and commit the regenerated
   PNGs and synced public assets.
+
+## Releasing
+
+`scripts/release.sh` dispatches `ci-release.yaml` for the rolling `latest` tag, collecting `open-garage-*` artifacts from `ci-cross-rune.yaml`. The landing deploys continuously via `ci-landing.yaml`. When fleet projects change, run `make catalog` and commit the regenerated catalog as `chore(catalog): sync fleet metadata`.
