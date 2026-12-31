@@ -1942,7 +1942,7 @@
     {
       "slug": "open.bank",
       "title": "Open Bank",
-      "description": "Full-stack banking demo — Go microservices, Cassandra, Kafka sagas, and a React frontend",
+      "description": "Full-stack banking application demonstrating core financial operations — registration, auth, balance inquiry, and event-driven fund transfers — as Go microservices behind an API gateway, with a React/Tauri client. Portfolio demo: synthetic data, no real money.",
       "url": "https://hieudoanm.github.io/open.bank/",
       "repo": "https://github.com/hieudoanm/open.bank",
       "section": "Self-Host",
@@ -3174,6 +3174,78 @@
       "url": "https://hieudoanm.github.io/open.prompter/",
       "repo": "https://github.com/hieudoanm/open.prompter",
       "section": "Utilities",
+      "assets": []
+    },
+    {
+      "slug": "awesome-economics",
+      "title": "Awesome Economics",
+      "description": "Curated economics directory and interactive learning app",
+      "url": "https://hieudoanm.github.io/awesome-economics/",
+      "repo": "https://github.com/hieudoanm/awesome-economics",
+      "section": "Data Science",
+      "assets": []
+    },
+    {
+      "slug": "awesome-psychology",
+      "title": "Awesome Psychology",
+      "description": "A structured, machine-readable catalogue of interactive psychology learning resources.",
+      "url": "https://hieudoanm.github.io/awesome-psychology",
+      "repo": "https://github.com/hieudoanm/awesome-psychology",
+      "section": "Data Science",
+      "assets": []
+    },
+    {
+      "slug": "open.bank.java",
+      "title": "Open Bank Java",
+      "description": "Full-stack banking application demonstrating core financial operations — registration, auth, balance inquiry, and event-driven fund transfers — as Java/Spring Boot microservices behind an API gateway, with PostgreSQL, Kafka, Kubernetes, and a React client. Portfolio demo: synthetic data, no real money.",
+      "url": "https://hieudoanm.github.io/open.bank.java/",
+      "repo": "https://github.com/hieudoanm/open.bank.java",
+      "section": "Self-Host",
+      "assets": []
+    },
+    {
+      "slug": "open.research",
+      "title": "Open Research",
+      "description": "Local-first scientific research and article-writing studio — Rust core with CLI, MCP and HTTP interfaces, a React/Tauri writing app, and reproducible research workflow skills. No accounts, no telemetry.",
+      "url": "https://hieudoanm.github.io/open.research/",
+      "repo": "https://github.com/hieudoanm/open.research",
+      "section": "Office",
+      "assets": []
+    },
+    {
+      "slug": "companion.bios.health",
+      "title": "BIOS Health Companion",
+      "description": "Independent open-source, local-first workbench for exploring vagus nerve stimulation (VNS) data, cardiac responses, neural biomarkers, and dose-response optimization — React/Tauri workbench, FastAPI analysis service, and Python signal-processing libraries.",
+      "url": "https://hieudoanm.github.io/companion.bios.health/",
+      "repo": "https://github.com/hieudoanm/companion.bios.health",
+      "section": "Data Science",
+      "assets": []
+    },
+    {
+      "slug": "companion.emotiv.com",
+      "title": "Emotiv Companion",
+      "description": "Real-time EEG neurofeedback and visualization for attention and flow regulation",
+      "url": "https://hieudoanm.github.io/companion.emotiv.com/",
+      "repo": "https://github.com/hieudoanm/companion.emotiv.com",
+      "section": "Data Science",
+      "assets": []
+    },
+    {
+      "slug": "companion.kernel.com",
+      "title": "Kernel Companion",
+      "description": "Local-first TD-fNIRS and EEG workstation for Kernel Flow recording, monitoring, and analysis",
+      "url": "https://hieudoanm.github.io/companion.kernel.com/",
+      "repo": "https://github.com/hieudoanm/companion.kernel.com",
+      "section": "Data Science",
+      "assets": []
+    },
+    {
+      "slug": "companion.neurable.com",
+      "title": "Neurable Companion",
+      "description": "Independent open-source, local-first EEG companion and research workstation inspired by public Neurable One and Research Kit capabilities — PySide6/Qt desktop app, Python signal-processing core, and static landing site. Not affiliated with Neurable.",
+      "url": "https://hieudoanm.github.io/companion.neurable.com/",
+      "repo": "https://github.com/hieudoanm/companion.neurable.com",
+      "section": "Data Science",
       "assets": []
     }
   ]
